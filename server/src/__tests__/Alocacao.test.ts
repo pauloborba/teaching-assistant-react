@@ -34,6 +34,9 @@ describe('Feature: Alocação de alunos a monitores', () => {
     alocacaoList
       .getByClass(turma.getClassId())
       .filter(alocacao => alocacao.getAluno().getCPF() === aluno.getCPF());
+
+  const distribuicaoDe = (...monitores: Monitor[]): number[] => // Refatoração dos ultimos 3 testes(Extract method)
+    monitores.map(m => alunosDe(m).length).sort((a, b) => a - b);
   
   //antes de cada teste cria nova turma, lista de monitores, lista de alocações e serviço de alocação
   //isso garante que cada teste seja independente e não afete os outros
@@ -209,9 +212,8 @@ describe('Feature: Alocação de alunos a monitores', () => {
     service.alocarAutomaticamente(turma, 'Aleatória');
 
     // Then
-    const cargas = [alunosDe(lucas).length, alunosDe(maria).length].sort((a, b) => a - b);
-    expect(cargas).toEqual([1, 2]);
-  });
+    expect(distribuicaoDe(lucas, maria)).toEqual([1, 2]);
+    });
 
   test('Scenario: Alocação automática alfabética com sobra de alunos', () => {
     // Given
@@ -226,9 +228,8 @@ describe('Feature: Alocação de alunos a monitores', () => {
     service.alocarAutomaticamente(turma, 'Alfabética');
 
     // Then
-    const cargas = [alunosDe(lucas).length, alunosDe(maria).length].sort((a, b) => a - b);
-    expect(cargas).toEqual([1, 2]);
-  });
+    expect(distribuicaoDe(lucas, maria)).toEqual([1, 2]);
+    });
 
   test('Scenario: Alocação automática com três monitores e sobra de alunos', () => {
     // Given
@@ -245,9 +246,6 @@ describe('Feature: Alocação de alunos a monitores', () => {
     service.alocarAutomaticamente(turma, 'Aleatória');
 
     // Then
-    const cargas = [alunosDe(lucas).length, alunosDe(maria).length, alunosDe(pedro).length].sort( 
-      (a, b) => a - b //organiza do menor para o maior
-    );
-    expect(cargas).toEqual([1, 1, 2]); //confere o padrao final 
-  });
+    expect(distribuicaoDe(lucas, maria, pedro)).toEqual([1, 1, 2]);
+    });
 });
