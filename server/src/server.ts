@@ -10,6 +10,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { EspecificacaoDoCalculoDaMedia, DEFAULT_ESPECIFICACAO_DO_CALCULO_DA_MEDIA } from './models/EspecificacaoDoCalculoDaMedia';
 
+import { Monitor, MonitorList, StatusMonitor } from './models/Monitor';
+import { Alocacao, AlocacaoList } from './models/Alocacao';
+import { AlocacaoService } from './services/AlocacaoService';
+import { createAlocacaoRouter } from './routes/alocacaoRoutes';
+
 // usado para ler arquivos em POST
 const multer = require('multer');
 
@@ -26,6 +31,10 @@ app.use(express.json());
 // In-memory storage with file persistence
 const studentSet = new StudentSet();
 const classes = new Classes();
+
+const monitorList = new MonitorList();
+const alocacaoList = new AlocacaoList();
+const alocacaoService = new AlocacaoService(monitorList, alocacaoList);
 const dataFile = path.resolve('./data/app-data.json');
 
 // Persistence functions
@@ -53,7 +62,10 @@ const saveDataToFile = (): void => {
           studentCPF: enrollment.getStudent().getCPF(),
           evaluations: enrollment.getEvaluations().map(evaluation => evaluation.toJSON())
         }))
-      }))
+      })),
+      //salvar monitores e alocações no arquivo
+      monitors: monitorList.getAll().map(m => m.toJSON()),
+      alocacoes: alocacaoList.getAll().map(a => a.toJSON())
     };
     
     ensureDataDirectory();
@@ -130,6 +142,28 @@ const loadDataFromFile = (): void => {
           }
         });
       }
+
+      // Load monitors
+      if (data.monitors && Array.isArray(data.monitors)) {
+        data.monitors.forEach((m: any) => {
+          try {
+            monitorList.add(new Monitor(m.id, m.name, m.email, m.status || StatusMonitor.DISPONIVEL));
+          } catch (error) {
+            console.error(`Error adding monitor ${m.name}:`, error);
+          }
+        });
+      }
+
+      // Load alocacoes
+      if (data.alocacoes && Array.isArray(data.alocacoes)) {
+        data.alocacoes.forEach((a: any) => {
+          const student = studentSet.findStudentByCPF(a.aluno?.cpf || a.alunoCPF);
+          const monitor = monitorList.findById(a.monitor?.id || a.monitorId);
+          if (student && monitor && a.classId) {
+            alocacaoList.add(new Alocacao(a.classId, student, monitor));
+          }
+        });
+      }
     }
   } catch (error) {
     console.error('Error loading data from file:', error);
@@ -151,6 +185,14 @@ const triggerSave = (): void => {
 // Load existing data on startup (only in non-test mode)
 if (!isTestMode) {
   loadDataFromFile();
+
+  // STUB: seed inicial de monitores pré-cadastrados
+  if (monitorList.getAll().length === 0) {
+    monitorList.add(new Monitor('m1', 'Lucas Silva', 'lucas@cin.ufpe.br', StatusMonitor.DISPONIVEL));
+    monitorList.add(new Monitor('m2', 'Maria Oliveira', 'maria@cin.ufpe.br', StatusMonitor.DISPONIVEL));
+    monitorList.add(new Monitor('m3', 'Pedro Santos', 'pedro@cin.ufpe.br', StatusMonitor.INDISPONIVEL));
+    triggerSave();
+  }
 }
 
 // Helper function to clean CPF
@@ -516,9 +558,18 @@ app.get('/api/classes/:classId/report', (req: Request, res: Response) => {
   }
 });
 
+// Allocation & Monitor stub routes
+app.use('/api', createAlocacaoRouter({
+  classes,
+  studentSet,
+  monitorList,
+  alocacaoList,
+  alocacaoService,
+  triggerSave
+}));
 
 // Export the app for testing
-export { app, studentSet, classes };
+export { app, studentSet, classes, monitorList, alocacaoList };
 
 // Only start the server if this file is run directly (not imported for testing)
 if (require.main === module) {
