@@ -9,7 +9,9 @@ import Evaluations from './components/Evaluations';
 import Classes from './components/Classes';
 import './App.css';
 
-type TabType = 'students' | 'evaluations' | 'classes';
+import AlocacaoMonitores from './components/AlocacaoMonitores';
+
+type TabType = 'students' | 'evaluations' | 'classes' | 'alocacao';
 
 const App: React.FC = () => {
   const [students, setStudents] = useState<Student[]>([]);
@@ -146,6 +148,13 @@ const App: React.FC = () => {
           >
             Classes
           </button>
+          <button
+            className={`tab-button ${activeTab === 'alocacao' ? 'active' : ''}`}
+            onClick={() => setActiveTab('alocacao')}
+            data-testid="alocacao-tab"
+          >
+            Alocação de Monitores
+          </button>
         </div>
 
         {/* Tab Content */}
@@ -212,6 +221,13 @@ const App: React.FC = () => {
               onClassAdded={handleClassAdded}
               onClassUpdated={handleClassUpdated}
               onClassDeleted={handleClassDeleted}
+              onError={handleError}
+            />
+          )}
+
+          {activeTab === 'alocacao' && (
+            <AlocacaoMonitores
+              classes={classes}
               onError={handleError}
             />
           )}
