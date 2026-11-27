@@ -1472,6 +1472,39 @@ tbody tr:last-child td {
   color: #4a5568;
 }
 
+.questao-tempo {
+  color: #718096;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.questao-resposta {
+  margin-top: 1.5rem;
+}
+
+.questao-resposta textarea {
+  width: 100%;
+  padding: 0.75rem;
+  border: 2px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 1rem;
+  font-family: inherit;
+  resize: vertical;
+  transition: all 0.2s ease;
+}
+
+.questao-resposta textarea:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.questao-ja-respondida {
+  color: #059669;
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+}
+
 @media (max-width: 768px) {
   .responder-roteiro-header {
     flex-direction: column;

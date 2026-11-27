@@ -1,4 +1,4 @@
-import { RoteiroDoAluno, RoteiroParaResponder } from '../types/RoteiroDoAluno';
+import { RoteiroDoAluno, RoteiroParaResponder, ResultadoSalvarQuestao } from '../types/RoteiroDoAluno';
 
 const API_BASE_URL = 'http://localhost:3005';
 
@@ -36,6 +36,36 @@ class RoteiroAlunoService {
       return response.json();
     } catch (error) {
       console.error('Error opening roteiro:', error);
+      throw error;
+    }
+  }
+
+  // Grava o tempo gasto na questão (em segundos) e, se houver, a resposta
+  static async salvarQuestao(
+    cpf: string,
+    roteiroId: string,
+    questaoId: string,
+    tempo: number,
+    valor?: string | null
+  ): Promise<ResultadoSalvarQuestao> {
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/students/${encodeURIComponent(cpf)}/roteiros/${encodeURIComponent(roteiroId)}/questoes/${encodeURIComponent(questaoId)}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tempo, valor }),
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to save answer');
+      }
+
+      return response.json();
+    } catch (error) {
+      console.error('Error saving answer:', error);
       throw error;
     }
   }

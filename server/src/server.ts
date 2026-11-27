@@ -22,7 +22,8 @@ import { RoteiroAlunoList } from './models/RoteiroAlunoList';
 import {
   RoteiroAlunoService,
   MENSAGEM_ROTEIRO_NAO_ENCONTRADO,
-  MENSAGEM_ALUNO_FORA_DA_TURMA
+  MENSAGEM_ALUNO_FORA_DA_TURMA,
+  MENSAGEM_QUESTAO_NAO_ENCONTRADA
 } from './models/RoteiroAlunoService';
 
 // usado para ler arquivos em POST
@@ -372,6 +373,29 @@ app.post('/api/students/:cpf/roteiros/:id/abrir', (req: Request, res: Response) 
       err.message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO ? 404 :
       err.message === MENSAGEM_ALUNO_FORA_DA_TURMA ? 403 : 400;
     res.status(status).json({ error: err.message });
+  }
+});
+
+// PUT /api/students/:cpf/roteiros/:id/questoes/:questaoId - Grava a resposta e/ou o tempo em uma questão
+// Corpo: { tempo: segundos gastos nesta passagem pela questão, valor?: resposta do aluno }
+app.put('/api/students/:cpf/roteiros/:id/questoes/:questaoId', (req: Request, res: Response) => {
+  try {
+    const { cpf, id, questaoId } = req.params;
+    const { tempo, valor } = req.body;
+    const cleanedCPF = cleanCPF(cpf);
+
+    if (!studentSet.findStudentByCPF(cleanedCPF)) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    const resultado = roteiroAlunoService.salvarQuestao(id, cleanedCPF, questaoId, Number(tempo), new Date(), valor);
+    triggerSave(); // Save to file after recording the answer
+    res.json(resultado);
+  } catch (error) {
+    const message = (error as Error).message;
+    const status =
+      message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO || message === MENSAGEM_QUESTAO_NAO_ENCONTRADA ? 404 : 400;
+    res.status(status).json({ error: message });
   }
 });
 

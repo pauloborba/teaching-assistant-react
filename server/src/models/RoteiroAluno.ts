@@ -1,7 +1,13 @@
 import { Roteiro } from './Roteiro';
 import { RespostaQuestao } from './RespostaQuestao';
+import { Questao } from './Questao';
 
 export type StatusRoteiroAluno = 'em_andamento' | 'respondido' | 'enviado';
+
+export const MENSAGEM_PRAZO_ENCERRADO = 'O prazo para responder este roteiro já se encerrou.';
+export const MENSAGEM_ROTEIRO_JA_RESPONDIDO = 'Este roteiro já foi respondido.';
+export const MENSAGEM_ROTEIRO_NAO_ABERTO = 'Este roteiro ainda não está aberto para respostas.';
+export const MENSAGEM_QUESTAO_FORA_DO_ROTEIRO = 'A questão não pertence a este roteiro.';
 
 export class RoteiroAluno {
   private readonly roteiroId: string;
@@ -64,6 +70,49 @@ export class RoteiroAluno {
 
   getQuantidadeRespondidas(): number {
     return this.respostas.filter(r => r.estaRespondida()).length;
+  }
+
+  // Grava a passagem do aluno por uma questão: soma o tempo ao que já estava registrado
+  // e, se vier valor, guarda a resposta. Sem valor, mantém a resposta anterior (ou fica
+  // como não respondida). Existe no máximo uma RespostaQuestao por questão: a nova
+  // substitui a anterior. Nada é alterado se alguma validação falhar.
+  salvarQuestao(roteiro: Roteiro, questao: Questao, tempo: number, agora: Date, valor?: string | null): RespostaQuestao {
+    if (roteiro.getId() !== this.roteiroId) {
+      throw new Error('Roteiro não corresponde a este progresso');
+    }
+    if (this.status === 'respondido') {
+      throw new Error(MENSAGEM_ROTEIRO_JA_RESPONDIDO);
+    }
+    if (this.status === 'enviado' || roteiro.prazoEncerrado(agora)) {
+      throw new Error(MENSAGEM_PRAZO_ENCERRADO);
+    }
+    if (roteiro.aindaNaoAbriu(agora)) {
+      throw new Error(MENSAGEM_ROTEIRO_NAO_ABERTO);
+    }
+    if (!roteiro.getQuestaoIds().includes(questao.getId())) {
+      throw new Error(MENSAGEM_QUESTAO_FORA_DO_ROTEIRO);
+    }
+    if (typeof tempo !== 'number' || !Number.isFinite(tempo) || tempo < 0) {
+      throw new Error('Tempo de resposta deve ser um número não negativo');
+    }
+
+    const valorInformado = typeof valor === 'string' && valor.trim().length > 0 ? valor.trim() : null;
+    const indice = this.respostas.findIndex(r => r.getQuestaoId() === questao.getId());
+    const anterior = indice >= 0 ? this.respostas[indice] : undefined;
+
+    const nova = new RespostaQuestao(
+      questao.getId(),
+      valorInformado ?? anterior?.getValor() ?? null, // não apaga uma resposta já dada
+      (anterior?.getTempo() ?? 0) + Math.round(tempo), // tempo acumulado, em segundos
+      anterior?.getNota() ?? null
+    );
+
+    if (indice >= 0) {
+      this.respostas[indice] = nova;
+    } else {
+      this.respostas.push(nova);
+    }
+    return nova;
   }
 
   // Primeira questão, na ordem do roteiro, que ainda não foi respondida

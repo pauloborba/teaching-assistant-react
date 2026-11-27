@@ -117,7 +117,7 @@ const AlunoApp: React.FC = () => {
             )}
 
             {roteiroAberto ? (
-              <ResponderRoteiro dados={roteiroAberto} onVoltar={handleVoltarParaRoteiros} />
+              <ResponderRoteiro cpf={aluno.cpf} dados={roteiroAberto} onVoltar={handleVoltarParaRoteiros} />
             ) : (
             <>
             {/* Tab Navigation */}

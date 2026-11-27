@@ -69,3 +69,9 @@ export interface RoteiroParaResponder {
   };
   proximaQuestaoId: string | null;
 }
+
+// Resposta de PUT /api/students/:cpf/roteiros/:id/questoes/:questaoId
+export interface ResultadoSalvarQuestao {
+  progresso: RoteiroParaResponder['progresso'];
+  proximaQuestaoId: string | null;
+}

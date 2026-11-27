@@ -3,7 +3,12 @@ import { Class } from './Class';
 import { Roteiro } from './Roteiro';
 import { RoteiroList } from './RoteiroList';
 import { RoteiroAlunoList } from './RoteiroAlunoList';
-import { RoteiroAluno } from './RoteiroAluno';
+import {
+  RoteiroAluno,
+  MENSAGEM_PRAZO_ENCERRADO,
+  MENSAGEM_ROTEIRO_JA_RESPONDIDO,
+  MENSAGEM_ROTEIRO_NAO_ABERTO,
+} from './RoteiroAluno';
 import { QuestaoList } from './QuestaoList';
 import { Alternativa, TipoQuestao } from './Questao';
 
@@ -37,9 +42,13 @@ export interface ResultadoListagem {
 // Mensagens de erro de abrirOuRetomar (o server.ts usa para escolher o status HTTP)
 export const MENSAGEM_ROTEIRO_NAO_ENCONTRADO = 'Roteiro não encontrado';
 export const MENSAGEM_ALUNO_FORA_DA_TURMA = 'Você não está matriculado na turma deste roteiro.';
-export const MENSAGEM_ROTEIRO_NAO_ABERTO = 'Este roteiro ainda não está aberto para respostas.';
-export const MENSAGEM_PRAZO_ENCERRADO = 'O prazo para responder este roteiro já se encerrou.';
-export const MENSAGEM_ROTEIRO_JA_RESPONDIDO = 'Este roteiro já foi respondido.';
+export const MENSAGEM_ROTEIRO_NAO_INICIADO = 'Abra o roteiro antes de responder as questões.';
+export const MENSAGEM_QUESTAO_NAO_ENCONTRADA = 'Questão não encontrada';
+export {
+  MENSAGEM_PRAZO_ENCERRADO,
+  MENSAGEM_ROTEIRO_JA_RESPONDIDO,
+  MENSAGEM_ROTEIRO_NAO_ABERTO,
+} from './RoteiroAluno';
 
 // Formato devolvido por abrirOuRetomar(): o que a página "Responder Roteiro" precisa.
 // Não é uma entidade nem um value object; só descreve os dados devolvidos.
@@ -58,6 +67,11 @@ export interface RoteiroParaResponder {
   proximaQuestaoId: string | null;
 }
 
+export interface ResultadoSalvarQuestao {
+  progresso: ReturnType<RoteiroAluno['toJSON']>;
+  proximaQuestaoId: string | null;
+}
+
 export interface ResultadoAbertura {
   dados: RoteiroParaResponder;
   houveAlteracao: boolean; // true quando o progresso foi criado ou enviado automaticamente
@@ -71,6 +85,38 @@ export class RoteiroAlunoService {
     private readonly turmas: Classes,
     private readonly questoes: QuestaoList
   ) {}
+
+  // Grava a resposta e/ou o tempo do aluno em uma questão do roteiro
+  salvarQuestao(
+    roteiroId: string,
+    cpf: string,
+    questaoId: string,
+    tempo: number,
+    agora: Date,
+    valor?: string | null
+  ): ResultadoSalvarQuestao {
+    const roteiro = this.roteiros.findById(roteiroId);
+    if (!roteiro) {
+      throw new Error(MENSAGEM_ROTEIRO_NAO_ENCONTRADO);
+    }
+
+    const progresso = this.roteirosAlunos.findBy(roteiroId, cpf);
+    if (!progresso) {
+      throw new Error(MENSAGEM_ROTEIRO_NAO_INICIADO);
+    }
+
+    const questao = this.questoes.findById(questaoId);
+    if (!questao) {
+      throw new Error(MENSAGEM_QUESTAO_NAO_ENCONTRADA);
+    }
+
+    progresso.salvarQuestao(roteiro, questao, tempo, agora, valor);
+
+    return {
+      progresso: progresso.toJSON(),
+      proximaQuestaoId: progresso.proximaQuestao(roteiro) ?? null,
+    };
+  }
 
   // Abre o roteiro para o aluno responder ou retoma de onde ele parou.
   // Na primeira vez cria o RoteiroAluno; nas seguintes, reaproveita o progresso gravado.
