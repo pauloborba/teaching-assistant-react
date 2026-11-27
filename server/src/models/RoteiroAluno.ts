@@ -9,6 +9,7 @@ export const MENSAGEM_ROTEIRO_JA_RESPONDIDO = 'Este roteiro já foi respondido.'
 export const MENSAGEM_ROTEIRO_NAO_ABERTO = 'Este roteiro ainda não está aberto para respostas.';
 export const MENSAGEM_QUESTAO_FORA_DO_ROTEIRO = 'A questão não pertence a este roteiro.';
 export const MENSAGEM_QUESTOES_PENDENTES = 'Responda todas as questões antes de enviar o roteiro.';
+export const MENSAGEM_ALTERNATIVA_INVALIDA = 'Escolha uma das alternativas da questão.';
 
 export class RoteiroAluno {
   private readonly roteiroId: string;
@@ -98,6 +99,14 @@ export class RoteiroAluno {
     }
 
     const valorInformado = typeof valor === 'string' && valor.trim().length > 0 ? valor.trim() : null;
+
+    // Múltipla escolha: o valor é o id de uma das alternativas da questão
+    if (valorInformado !== null && questao.getTipo() === 'multipla') {
+      const alternativas = questao.getAlternativas() ?? [];
+      if (!alternativas.some(alternativa => alternativa.id === valorInformado)) {
+        throw new Error(MENSAGEM_ALTERNATIVA_INVALIDA);
+      }
+    }
     const indice = this.respostas.findIndex(r => r.getQuestaoId() === questao.getId());
     const anterior = indice >= 0 ? this.respostas[indice] : undefined;
 

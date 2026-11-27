@@ -64,13 +64,13 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
   };
 
   // Antes de sair da questão atual, grava o tempo gasto nela e o rascunho da resposta:
-  // o que estiver escrito no campo passa a ser a resposta, mesmo sem clicar em "Enviar resposta".
+  // o texto escrito ou a alternativa marcada passa a ser a resposta.
   // Com o campo vazio, só o tempo é gravado (a resposta anterior, se houver, é mantida).
   // Devolve false se não foi possível gravar (ex.: prazo encerrado).
   const gravarQuestaoAtual = async (): Promise<boolean> => {
     if (!questao) return true;
     const tempo = Math.round((Date.now() - inicioRef.current) / 1000);
-    const rascunho = questao.tipo === 'texto' && valor.trim() ? valor : undefined;
+    const rascunho = (questao.tipo === 'texto' || questao.tipo === 'multipla') && valor.trim() ? valor : undefined;
     try {
       setEnviando(true);
       setErro('');
@@ -99,7 +99,8 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
     progresso.respostas.some(r => r.questaoId === questaoId && r.status === 'respondida');
   const outrasRespondidas = !!questao && questoes.every(q => q.id === questao.id || estaRespondida(q.id));
   const atualTemResposta =
-    !!questao && ((questao.tipo === 'texto' && valor.trim().length > 0) || estaRespondida(questao.id));
+    !!questao &&
+    (((questao.tipo === 'texto' || questao.tipo === 'multipla') && valor.trim().length > 0) || estaRespondida(questao.id));
   const podeConfirmarEnvio = outrasRespondidas && atualTemResposta;
 
   // Grava a questão atual e conclui o roteiro
@@ -185,13 +186,24 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
           <p className="questao-enunciado" data-testid="questao-enunciado">{questao.enunciado}</p>
 
           {questao.tipo === 'multipla' && questao.alternativas && (
-            <ul className="questao-alternativas">
+            <div className="questao-alternativas" role="radiogroup" aria-label="Alternativas">
               {questao.alternativas.map(alternativa => (
-                <li key={alternativa.id}>
+                <label
+                  key={alternativa.id}
+                  className={`questao-alternativa ${valor === alternativa.id ? 'selecionada' : ''}`}
+                  data-testid={`alternativa-${alternativa.id}`}
+                >
+                  <input
+                    type="radio"
+                    name={`alternativa-${questao.id}`}
+                    value={alternativa.id}
+                    checked={valor === alternativa.id}
+                    onChange={() => { setValor(alternativa.id); setErro(''); }}
+                  />
                   <strong>{alternativa.id})</strong> {alternativa.texto}
-                </li>
+                </label>
               ))}
-            </ul>
+            </div>
           )}
 
           {questao.tipo === 'texto' && (
