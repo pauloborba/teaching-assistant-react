@@ -66,6 +66,13 @@ export class RoteiroAluno {
     return this.respostas.filter(r => r.estaRespondida()).length;
   }
 
+  // Primeira questão, na ordem do roteiro, que ainda não foi respondida
+  // (uma questão vista e não respondida também conta como pendente).
+  // Devolve undefined quando todas as questões estão respondidas.
+  proximaQuestao(roteiro: Roteiro): string | undefined {
+    return roteiro.getQuestaoIds().find(questaoId => !this.findResposta(questaoId)?.estaRespondida());
+  }
+
     // Envia o roteiro se o prazo acabou, preenchendo respostas não respondidas com valor null e tempo 0
   enviarSePrazoAcabou(roteiro: Roteiro, agora: Date): boolean {
     if (roteiro.getId() !== this.roteiroId) {

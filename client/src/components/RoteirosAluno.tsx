@@ -4,7 +4,12 @@ import { RoteiroDoAluno, SituacaoRoteiro, SITUACAO_LABEL } from '../types/Roteir
 interface RoteirosAlunoProps {
   roteiros: RoteiroDoAluno[];
   loading: boolean;
+  onAbrir: (roteiroId: string) => void; // abre a página "Responder Roteiro"
 }
+
+// Texto do botão de cada linha, de acordo com a situação do roteiro
+const rotuloDoBotao = (situacao: SituacaoRoteiro): string =>
+  situacao === 'nao_iniciado' ? 'Responder' : situacao === 'em_andamento' ? 'Continuar' : 'Abrir';
 
 // Ordem em que as situações aparecem na tabela (menor número aparece primeiro)
 const ORDEM_SITUACAO: Record<SituacaoRoteiro, number> = {
@@ -27,7 +32,7 @@ const ordenarPorSituacao = (a: RoteiroDoAluno, b: RoteiroDoAluno): number =>
   ORDEM_SITUACAO[a.situacao] - ORDEM_SITUACAO[b.situacao] ||
   a.prazoEntrega.localeCompare(b.prazoEntrega);
 
-const RoteirosAluno: React.FC<RoteirosAlunoProps> = ({ roteiros, loading }) => {
+const RoteirosAluno: React.FC<RoteirosAlunoProps> = ({ roteiros, loading, onAbrir }) => {
   const disponiveis = roteiros
     .filter(r => r.situacao !== 'ainda_nao_aberto')
     .sort(ordenarPorSituacao);
@@ -59,6 +64,7 @@ const RoteirosAluno: React.FC<RoteirosAlunoProps> = ({ roteiros, loading }) => {
                 <th>Progresso</th>
                 <th>Prazo</th>
                 <th>Situação</th>
+                <th>Ação</th>
               </tr>
             </thead>
             <tbody>
@@ -77,6 +83,16 @@ const RoteirosAluno: React.FC<RoteirosAlunoProps> = ({ roteiros, loading }) => {
                     <span className={`situacao-badge situacao-${roteiro.situacao}`}>
                       {SITUACAO_LABEL[roteiro.situacao]}
                     </span>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="abrir-roteiro-btn"
+                      onClick={() => onAbrir(roteiro.id)}
+                      data-testid={`abrir-roteiro-${roteiro.id}`}
+                    >
+                      {rotuloDoBotao(roteiro.situacao)}
+                    </button>
                   </td>
                 </tr>
               ))}

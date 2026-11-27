@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Student } from './types/Student';
-import { RoteiroDoAluno } from './types/RoteiroDoAluno';
+import { RoteiroDoAluno, RoteiroParaResponder } from './types/RoteiroDoAluno';
 import RoteiroAlunoService from './services/RoteiroAlunoService';
 import LoginAluno from './components/LoginAluno';
 import RoteirosAluno from './components/RoteirosAluno';
+import ResponderRoteiro from './components/ResponderRoteiro';
 import './App.css';
 
 type AlunoTabType = 'roteiros';
@@ -26,6 +27,7 @@ const AlunoApp: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [activeTab, setActiveTab] = useState<AlunoTabType>('roteiros');
+  const [roteiroAberto, setRoteiroAberto] = useState<RoteiroParaResponder | null>(null);
 
   const loadRoteiros = useCallback(async (cpf: string) => {
     try {
@@ -47,6 +49,24 @@ const AlunoApp: React.FC = () => {
     }
   }, [aluno, loadRoteiros]);
 
+  // Abre a página "Responder Roteiro"; erros (prazo encerrado, fora da turma...) ficam em "Meus Roteiros"
+  const handleAbrirRoteiro = async (roteiroId: string) => {
+    if (!aluno) return;
+    try {
+      setError('');
+      const dados = await RoteiroAlunoService.abrirRoteiro(aluno.cpf, roteiroId);
+      setRoteiroAberto(dados);
+    } catch (err) {
+      setError((err as Error).message);
+      loadRoteiros(aluno.cpf); // a situação pode ter mudado (ex.: envio automático no prazo)
+    }
+  };
+
+  const handleVoltarParaRoteiros = () => {
+    setRoteiroAberto(null);
+    if (aluno) loadRoteiros(aluno.cpf);
+  };
+
   const handleLogin = (alunoIdentificado: Student) => {
     try {
       sessionStorage.setItem(ALUNO_STORAGE_KEY, JSON.stringify(alunoIdentificado));
@@ -64,6 +84,7 @@ const AlunoApp: React.FC = () => {
     }
     setAluno(null);
     setRoteiros([]);
+    setRoteiroAberto(null);
     setError('');
   };
 
@@ -95,6 +116,10 @@ const AlunoApp: React.FC = () => {
               </div>
             )}
 
+            {roteiroAberto ? (
+              <ResponderRoteiro dados={roteiroAberto} onVoltar={handleVoltarParaRoteiros} />
+            ) : (
+            <>
             {/* Tab Navigation */}
             <div className="tab-navigation">
               <button
@@ -109,9 +134,11 @@ const AlunoApp: React.FC = () => {
             {/* Tab Content */}
             <div className="tab-content">
               {activeTab === 'roteiros' && (
-                <RoteirosAluno roteiros={roteiros} loading={loading} />
+                <RoteirosAluno roteiros={roteiros} loading={loading} onAbrir={handleAbrirRoteiro} />
               )}
             </div>
+            </>
+            )}
           </>
         )}
       </main>

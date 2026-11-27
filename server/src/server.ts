@@ -19,7 +19,11 @@ import * as path from 'path';
 import { EspecificacaoDoCalculoDaMedia, DEFAULT_ESPECIFICACAO_DO_CALCULO_DA_MEDIA } from './models/EspecificacaoDoCalculoDaMedia';
 import { RoteiroAluno } from './models/RoteiroAluno';
 import { RoteiroAlunoList } from './models/RoteiroAlunoList';
-import { RoteiroAlunoService } from './models/RoteiroAlunoService';
+import {
+  RoteiroAlunoService,
+  MENSAGEM_ROTEIRO_NAO_ENCONTRADO,
+  MENSAGEM_ALUNO_FORA_DA_TURMA
+} from './models/RoteiroAlunoService';
 
 // usado para ler arquivos em POST
 const multer = require('multer');
@@ -45,7 +49,7 @@ const roteiroService = new RoteiroService(new RoteiroList(), questaoList, {
 });
 const roteiroList = roteiroService.getRoteiroList();
 const questaoService = new QuestaoService(questaoList, roteiroList);
-const roteiroAlunoService = new RoteiroAlunoService(roteiroList, roteiroAlunoList, classes);
+const roteiroAlunoService = new RoteiroAlunoService(roteiroList, roteiroAlunoList, classes, questaoList);
 const comparacaoService = new ComparacaoService(classes, roteiroList, roteiroAlunoList);
 const dataFile = path.resolve('./data/app-data.json');
 
@@ -341,6 +345,33 @@ app.get('/api/students/:cpf/roteiros', (req: Request, res: Response) => {
     res.json(roteiros);
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
+  }
+});
+
+// POST /api/students/:cpf/roteiros/:id/abrir - Abre o roteiro para responder ou retoma de onde parou
+app.post('/api/students/:cpf/roteiros/:id/abrir', (req: Request, res: Response) => {
+  try {
+    const { cpf, id } = req.params;
+    const cleanedCPF = cleanCPF(cpf);
+
+    if (!studentSet.findStudentByCPF(cleanedCPF)) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    const { dados, houveAlteracao } = roteiroAlunoService.abrirOuRetomar(id, cleanedCPF, new Date());
+    if (houveAlteracao) {
+      triggerSave(); // Save when the progress was created
+    }
+    res.json(dados);
+  } catch (error) {
+    const err = error as Error & { houveAlteracao?: boolean };
+    if (err.houveAlteracao) {
+      triggerSave(); // Save the automatic submission at the deadline
+    }
+    const status =
+      err.message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO ? 404 :
+      err.message === MENSAGEM_ALUNO_FORA_DA_TURMA ? 403 : 400;
+    res.status(status).json({ error: err.message });
   }
 });
 
