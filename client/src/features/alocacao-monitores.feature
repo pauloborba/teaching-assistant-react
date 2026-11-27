@@ -1,3 +1,4 @@
+@alocacao
 Feature: Alocação de alunos a monitores
   As a professor da disciplina
   I want to alocar alunos aos monitores responsáveis de forma manual ou automática

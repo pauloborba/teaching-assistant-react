@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { Classes } from '../models/Classes';
 import { StudentSet } from '../models/StudentSet';
-import { MonitorList } from '../models/Monitor';
+import { MonitorList, StatusMonitor } from '../models/Monitor';
 import { AlocacaoList } from '../models/Alocacao';
 import { AlocacaoService, CriterioOrdenacao } from '../services/AlocacaoService';
 
@@ -38,6 +38,29 @@ export function createAlocacaoRouter({
       res.json(monitores.map(m => m.toJSON()));
     } catch (error) {
       res.status(500).json({ error: 'Falha ao buscar monitores' });
+    }
+  });
+
+  // STUB: altera a disponibilidade de um monitor para setup/restauração nos testes
+  router.patch('/monitores/:id/status', (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+
+      const monitor = monitorList.findById(id);
+      if (!monitor) {
+        return res.status(404).json({ error: 'Monitor não encontrado' });
+      }
+
+      if (status !== StatusMonitor.DISPONIVEL && status !== StatusMonitor.INDISPONIVEL) {
+        return res.status(400).json({ error: 'Status inválido' });
+      }
+
+      monitor.setStatus(status);
+      triggerSave();
+      res.json(monitor.toJSON());
+    } catch (error) {
+      res.status(400).json({ error: (error as Error).message });
     }
   });
 

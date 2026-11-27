@@ -37,6 +37,11 @@ const alocacaoList = new AlocacaoList();
 const alocacaoService = new AlocacaoService(monitorList, alocacaoList);
 const dataFile = path.resolve('./data/app-data.json');
 
+// Helper function to clean CPF
+const cleanCPF = (cpf: string): string => {
+  return cpf.replace(/[.-]/g, '');
+};
+
 // Persistence functions
 const ensureDataDirectory = (): void => {
   const dataDir = path.dirname(dataFile);
@@ -85,7 +90,6 @@ const loadDataFromFile = (): void => {
       // Load students
       if (data.students && Array.isArray(data.students)) {
         data.students.forEach((studentData: any) => {
-          // Create student with basic info only - evaluations handled through enrollments
           const student = new Student(
             studentData.name,
             studentData.cpf,
@@ -110,7 +114,7 @@ const loadDataFromFile = (): void => {
             // Load enrollments for this class
             if (classData.enrollments && Array.isArray(classData.enrollments)) {
               classData.enrollments.forEach((enrollmentData: any) => {
-                const student = studentSet.findStudentByCPF(enrollmentData.studentCPF);
+                const student = studentSet.findStudentByCPF(cleanCPF(enrollmentData.studentCPF));
                 if (student) {
                   const enrollment = classObj.addEnrollment(student);
                   
@@ -122,16 +126,16 @@ const loadDataFromFile = (): void => {
                     });
                   }
                     
-                    // Load medias and attendance status if provided in the data file
-                    if (typeof enrollmentData.mediaPreFinal !== 'undefined') {
-                      enrollment.setMediaPreFinal(enrollmentData.mediaPreFinal);
-                    }
-                    if (typeof enrollmentData.mediaPosFinal !== 'undefined') {
-                      enrollment.setMediaPosFinal(enrollmentData.mediaPosFinal);
-                    }
-                    if (typeof enrollmentData.reprovadoPorFalta !== 'undefined') {
-                      enrollment.setReprovadoPorFalta(Boolean(enrollmentData.reprovadoPorFalta));
-                    }
+                  // Load medias and attendance status if provided in the data file
+                  if (typeof enrollmentData.mediaPreFinal !== 'undefined') {
+                    enrollment.setMediaPreFinal(enrollmentData.mediaPreFinal);
+                  }
+                  if (typeof enrollmentData.mediaPosFinal !== 'undefined') {
+                    enrollment.setMediaPosFinal(enrollmentData.mediaPosFinal);
+                  }
+                  if (typeof enrollmentData.reprovadoPorFalta !== 'undefined') {
+                    enrollment.setReprovadoPorFalta(Boolean(enrollmentData.reprovadoPorFalta));
+                  }
                 } else {
                   console.error(`Student with CPF ${enrollmentData.studentCPF} not found for enrollment`);
                 }
@@ -157,10 +161,26 @@ const loadDataFromFile = (): void => {
       // Load alocacoes
       if (data.alocacoes && Array.isArray(data.alocacoes)) {
         data.alocacoes.forEach((a: any) => {
-          const student = studentSet.findStudentByCPF(a.aluno?.cpf || a.alunoCPF);
-          const monitor = monitorList.findById(a.monitor?.id || a.monitorId);
-          if (student && monitor && a.classId) {
-            alocacaoList.add(new Alocacao(a.classId, student, monitor));
+          try {
+            const rawCPF = a.aluno?.cpf || a.alunoCPF;
+            const student = rawCPF ? studentSet.findStudentByCPF(cleanCPF(rawCPF)) : undefined;
+            const monitor = monitorList.findById(a.monitor?.id || a.monitorId);
+            const classObj = a.classId ? classes.findClassById(a.classId) : undefined;
+
+            if (student && monitor && classObj) {
+              alocacaoList.add(new Alocacao(a.classId, student, monitor));
+            } else {
+              console.warn('Skipping alocacao during load due to missing reference:', {
+                classId: a.classId,
+                cpf: rawCPF,
+                monitorId: a.monitor?.id || a.monitorId,
+                hasStudent: Boolean(student),
+                hasMonitor: Boolean(monitor),
+                hasClass: Boolean(classObj)
+              });
+            }
+          } catch (error) {
+            console.error('Error loading alocacao from file:', error);
           }
         });
       }
@@ -173,12 +193,10 @@ const loadDataFromFile = (): void => {
 // Test mode flag to disable file persistence
 const isTestMode = process.env.NODE_ENV === 'test';
 
-// Trigger save after any modification (async to not block operations)
+// Trigger save after any modification
 const triggerSave = (): void => {
   if (!isTestMode) {
-    setImmediate(() => {
-      saveDataToFile();
-    });
+    saveDataToFile();
   }
 };
 
@@ -194,11 +212,6 @@ if (!isTestMode) {
     triggerSave();
   }
 }
-
-// Helper function to clean CPF
-const cleanCPF = (cpf: string): string => {
-  return cpf.replace(/[.-]/g, '');
-};
 
 // Routes
 
@@ -221,10 +234,9 @@ app.post('/api/students', (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Name, CPF, and email are required' });
     }
 
-    // Create student with basic information only - evaluations handled through enrollments
     const student = new Student(name, cpf, email);
     const addedStudent = studentSet.addStudent(student);
-    triggerSave(); // Save to file after adding
+    triggerSave();
     res.status(201).json(addedStudent.toJSON());
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
@@ -241,10 +253,9 @@ app.put('/api/students/:cpf', (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Name and email are required for update' });
     }
     
-    // Create a Student object for update - evaluations handled through enrollments
     const updatedStudent = new Student(name, cpf, email);
     const result = studentSet.updateStudent(updatedStudent);
-    triggerSave(); // Save to file after updating
+    triggerSave();
     res.json(result.toJSON());
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
@@ -262,50 +273,12 @@ app.delete('/api/students/:cpf', (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Student not found' });
     }
     
-    triggerSave(); // Save to file after deleting
+    triggerSave();
     res.status(204).send();
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
   }
 });
-
-// PUT /api/students/:cpf/evaluation - Update a specific evaluation
-// DEPRECATED: Evaluations are now handled through class enrollments
-/*
-app.put('/api/students/:cpf/evaluation', (req: Request, res: Response) => {
-  try {
-    const { cpf } = req.params;
-    const { goal, grade } = req.body;
-    
-    if (!goal) {
-      return res.status(400).json({ error: 'Goal is required' });
-    }
-    
-    const cleanedCPF = cleanCPF(cpf);
-    const student = studentSet.findStudentByCPF(cleanedCPF);
-    
-    if (!student) {
-      return res.status(404).json({ error: 'Student not found' });
-    }
-    
-    if (grade === '' || grade === null || grade === undefined) {
-      // Remove evaluation
-      student.removeEvaluation(goal);
-    } else {
-      // Add or update evaluation
-      if (!['MANA', 'MPA', 'MA'].includes(grade)) {
-        return res.status(400).json({ error: 'Invalid grade. Must be MANA, MPA, or MA' });
-      }
-      student.addOrUpdateEvaluation(goal, grade);
-    }
-    
-    triggerSave(); // Save to file after evaluation update
-    res.json(student.toJSON());
-  } catch (error) {
-    res.status(400).json({ error: (error as Error).message });
-  }
-});
-*/
 
 // GET /api/students/:cpf - Get a specific student
 app.get('/api/students/:cpf', (req: Request, res: Response) => {
@@ -345,7 +318,7 @@ app.post('/api/classes', (req: Request, res: Response) => {
 
     const classObj = new Class(topic, semester, year, DEFAULT_ESPECIFICACAO_DO_CALCULO_DA_MEDIA);
     const newClass = classes.addClass(classObj);
-    triggerSave(); // Save to file after adding class
+    triggerSave();
     res.status(201).json(newClass.toJSON());
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
@@ -367,12 +340,11 @@ app.put('/api/classes/:id', (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Class not found' });
     }
 
-    // Update the class directly using setters
     existingClass.setTopic(topic);
     existingClass.setSemester(semester);
     existingClass.setYear(year);
     
-    triggerSave(); // Save to file after updating class
+    triggerSave();
     res.json(existingClass.toJSON());
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
@@ -389,7 +361,7 @@ app.delete('/api/classes/:id', (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Class not found' });
     }
     
-    triggerSave(); // Save to file after deleting class
+    triggerSave();
     res.status(204).send();
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
@@ -417,7 +389,7 @@ app.post('/api/classes/:classId/enroll', (req: Request, res: Response) => {
     }
 
     const enrollment = classObj.addEnrollment(student);
-    triggerSave(); // Save to file after enrolling student
+    triggerSave();
     res.status(201).json(enrollment.toJSON());
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
@@ -441,7 +413,7 @@ app.delete('/api/classes/:classId/enroll/:studentCPF', (req: Request, res: Respo
       return res.status(404).json({ error: 'Student not enrolled in this class' });
     }
     
-    triggerSave(); // Save to file after unenrolling student
+    triggerSave();
     res.status(204).send();
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
@@ -516,27 +488,22 @@ app.put('/api/classes/:classId/enrollments/:studentCPF/evaluation', (req: Reques
     }
 
     if (grade === '' || grade === null || grade === undefined) {
-      // Remove evaluation
       enrollment.removeEvaluation(goal);
     } else {
-      // Add or update evaluation
       if (!['MANA', 'MPA', 'MA'].includes(grade)) {
         return res.status(400).json({ error: 'Invalid grade. Must be MANA, MPA, or MA' });
       }
       enrollment.addOrUpdateEvaluation(goal, grade);
     }
 
-    triggerSave(); // Save to file after evaluation update
+    triggerSave();
     res.json(enrollment.toJSON());
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
   }
 });
 
-// POST api/classes/gradeImport/:classId, usado na feature de importacao de grades
-// Vai ser usado em 2 fluxos(poderia ter divido em 2 endpoints mas preferi deixar em apenas 1)
-// [Front] Upload → [Back] lê só o cabeçalho e retorna colunas da planilha e os goals da 'classId'
-// [Front] Mapeia colunas da planilha para os goals → [Back] faz parse completo (stream)
+// POST api/classes/gradeImport/:classId
 app.post('/api/classes/gradeImport/:classId', upload_dir.single('file'), async (req: express.Request, res: express.Response) => {
   res.status(501).json({ error: "Endpoint ainda não implementado." });
 });

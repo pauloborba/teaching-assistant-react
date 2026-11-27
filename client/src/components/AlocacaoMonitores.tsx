@@ -12,6 +12,15 @@ interface AlocacaoMonitoresProps {
   onError: (message: string) => void;
 }
 
+const getAlunoInfo = (item: AlunoStatusResumo): { cpf: string; name: string } => {
+  const raw = item as any;
+  const alunoObj = raw?.student ?? raw?.aluno;
+  return {
+    cpf: alunoObj?.cpf ?? '',
+    name: alunoObj?.name ?? '',
+  };
+};
+
 const AlocacaoMonitores: React.FC<AlocacaoMonitoresProps> = ({ classes, onError }) => {
   const [selectedClassId, setSelectedClassId] = useState<string>('');
   const [monitores, setMonitores] = useState<Monitor[]>([]);
@@ -44,7 +53,7 @@ const AlocacaoMonitores: React.FC<AlocacaoMonitoresProps> = ({ classes, onError 
   const carregarMonitores = useCallback(async () => {
     try {
       const lista = await AlocacaoService.listarMonitores(apenasDisponiveis);
-      setMonitores(lista);
+      setMonitores(Array.isArray(lista) ? lista : []);
     } catch (err: any) {
       onError(err.message || 'Erro ao carregar monitores');
     }
@@ -58,7 +67,10 @@ const AlocacaoMonitores: React.FC<AlocacaoMonitoresProps> = ({ classes, onError 
     try {
       setLoading(true);
       const visao = await AlocacaoService.listarAlocacoesDaTurma(selectedClassId);
-      setAlunosStatus(visao.alunosStatus);
+      const lista = Array.isArray(visao?.alunosStatus) ? visao.alunosStatus : [];
+      setAlunosStatus(
+        lista.filter((item: any) => item && (item.student || item.aluno))
+      );
     } catch (err: any) {
       onError(err.message || 'Erro ao carregar alocações');
     } finally {
@@ -247,11 +259,14 @@ const AlocacaoMonitores: React.FC<AlocacaoMonitoresProps> = ({ classes, onError 
                 style={{ width: '100%', padding: '6px' }}
               >
                 <option value="">Selecione um aluno</option>
-                {alunosStatus.map((item) => (
-                  <option key={item.aluno.cpf} value={item.aluno.cpf}>
-                    {item.aluno.name} ({item.status})
-                  </option>
-                ))}
+                {alunosStatus.map((item) => {
+                  const { cpf, name } = getAlunoInfo(item);
+                  return (
+                    <option key={cpf} value={cpf}>
+                      {name} ({item.status})
+                    </option>
+                  );
+                })}
               </select>
             </div>
 
@@ -325,77 +340,80 @@ const AlocacaoMonitores: React.FC<AlocacaoMonitoresProps> = ({ classes, onError 
                 </tr>
               </thead>
               <tbody>
-                {alunosStatus.map((item) => (
-                  <tr key={item.aluno.cpf} data-testid={`alocacao-row-${item.aluno.name}`}>
-                    <td data-testid="alocacao-aluno-nome">{item.aluno.name}</td>
-                    <td>{item.aluno.cpf}</td>
-                    <td data-testid="alocacao-status">{item.status}</td>
-                    <td data-testid="alocacao-monitor-nome">
-                      {item.monitor ? item.monitor.name : '-'}
-                    </td>
-                    <td>
-                      {item.status === 'Alocado' && (
-                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                          {transferindoCPF === item.aluno.cpf ? (
-                            <>
-                              <select
-                                data-testid={`select-transferir-${item.aluno.name}`}
-                                value={novoMonitorId}
-                                onChange={(e) => setNovoMonitorId(e.target.value)}
-                              >
-                                <option value="">Novo monitor...</option>
-                                {monitores
-                                  .filter((m) => m.id !== item.monitor?.id)
-                                  .map((m) => (
-                                    <option key={m.id} value={m.id}>
-                                      {m.name} ({m.status})
-                                    </option>
-                                  ))}
-                              </select>
-                              <button
-                                type="button"
-                                data-testid={`btn-confirmar-transferencia-${item.aluno.name}`}
-                                onClick={() => handleConfirmarTransferencia(item.aluno.cpf)}
-                                disabled={!novoMonitorId}
-                              >
-                                Confirmar
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTransferindoCPF(null);
-                                  setNovoMonitorId('');
-                                }}
-                              >
-                                Cancelar
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                data-testid={`btn-transferir-${item.aluno.name}`}
-                                onClick={() => {
-                                  setTransferindoCPF(item.aluno.cpf);
-                                  setNovoMonitorId('');
-                                }}
-                              >
-                                Transferir
-                              </button>
-                              <button
-                                type="button"
-                                data-testid={`btn-remover-alocacao-${item.aluno.name}`}
-                                onClick={() => handleRemover(item.aluno.cpf)}
-                              >
-                                Remover
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {alunosStatus.map((item) => {
+                  const { cpf, name } = getAlunoInfo(item);
+                  return (
+                    <tr key={cpf} data-testid={`alocacao-row-${name}`}>
+                      <td data-testid="alocacao-aluno-nome">{name}</td>
+                      <td>{cpf}</td>
+                      <td data-testid="alocacao-status">{item.status}</td>
+                      <td data-testid="alocacao-monitor-nome">
+                        {item.monitor ? item.monitor.name : '-'}
+                      </td>
+                      <td>
+                        {item.status === 'Alocado' && (
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                            {transferindoCPF === cpf ? (
+                              <>
+                                <select
+                                  data-testid={`select-transferir-${name}`}
+                                  value={novoMonitorId}
+                                  onChange={(e) => setNovoMonitorId(e.target.value)}
+                                >
+                                  <option value="">Novo monitor...</option>
+                                  {monitores
+                                    .filter((m) => m.id !== item.monitor?.id)
+                                    .map((m) => (
+                                      <option key={m.id} value={m.id}>
+                                        {m.name} ({m.status})
+                                      </option>
+                                    ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  data-testid={`btn-confirmar-transferencia-${name}`}
+                                  onClick={() => handleConfirmarTransferencia(cpf)}
+                                  disabled={!novoMonitorId}
+                                >
+                                  Confirmar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTransferindoCPF(null);
+                                    setNovoMonitorId('');
+                                  }}
+                                >
+                                  Cancelar
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  data-testid={`btn-transferir-${name}`}
+                                  onClick={() => {
+                                    setTransferindoCPF(cpf);
+                                    setNovoMonitorId('');
+                                  }}
+                                >
+                                  Transferir
+                                </button>
+                                <button
+                                  type="button"
+                                  data-testid={`btn-remover-alocacao-${name}`}
+                                  onClick={() => handleRemover(cpf)}
+                                >
+                                  Remover
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
