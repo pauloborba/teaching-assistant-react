@@ -2,6 +2,13 @@ import { RoteiroDoAluno, RoteiroParaResponder, ResultadoSalvarQuestao } from '..
 
 const API_BASE_URL = 'http://localhost:3005';
 
+// Erro devolvido pelas rotas de responder roteiros. prazoEncerrado indica que o prazo acabou
+// (e o roteiro foi enviado automaticamente): a página leva o aluno de volta a "Meus Roteiros".
+export type ErroDoRoteiro = Error & { prazoEncerrado?: boolean };
+
+const erroDaApi = (errorData: { error?: string; prazoEncerrado?: boolean }, mensagemPadrao: string): ErroDoRoteiro =>
+  Object.assign(new Error(errorData.error || mensagemPadrao), { prazoEncerrado: !!errorData.prazoEncerrado });
+
 class RoteiroAlunoService {
   // Endereço de uma imagem enviada como resposta (o valor gravado é o caminho no servidor)
   static urlDaImagem(caminho: string): string {
@@ -28,7 +35,7 @@ class RoteiroAlunoService {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to upload image');
+        throw erroDaApi(errorData, 'Failed to upload image');
       }
 
       return response.json();
@@ -65,7 +72,7 @@ class RoteiroAlunoService {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to open roteiro');
+        throw erroDaApi(errorData, 'Failed to open roteiro');
       }
 
       return response.json();
@@ -95,7 +102,7 @@ class RoteiroAlunoService {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to save answer');
+        throw erroDaApi(errorData, 'Failed to save answer');
       }
 
       return response.json();
@@ -115,7 +122,7 @@ class RoteiroAlunoService {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to send roteiro');
+        throw erroDaApi(errorData, 'Failed to send roteiro');
       }
 
       return response.json();

@@ -23,7 +23,8 @@ import {
   RoteiroAlunoService,
   MENSAGEM_ROTEIRO_NAO_ENCONTRADO,
   MENSAGEM_ALUNO_FORA_DA_TURMA,
-  MENSAGEM_QUESTAO_NAO_ENCONTRADA
+  MENSAGEM_QUESTAO_NAO_ENCONTRADA,
+  MENSAGEM_PRAZO_ENCERRADO
 } from './models/RoteiroAlunoService';
 import { MENSAGEM_IMAGEM_INVALIDA } from './models/RoteiroAluno';
 
@@ -354,6 +355,22 @@ app.get('/api/students/:cpf/roteiros', (req: Request, res: Response) => {
   }
 });
 
+// Resposta de erro das rotas de responder roteiros:
+// - grava o envio automático feito no prazo, mesmo quando a operação foi recusada;
+// - marca prazoEncerrado para o front levar o aluno de volta a "Meus Roteiros".
+const responderErroDoRoteiroDoAluno = (res: Response, error: unknown): void => {
+  const err = error as Error & { houveAlteracao?: boolean };
+  if (err.houveAlteracao) {
+    triggerSave(); // Save the automatic submission at the deadline
+  }
+  const status =
+    err.message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO || err.message === MENSAGEM_QUESTAO_NAO_ENCONTRADA ? 404 :
+    err.message === MENSAGEM_ALUNO_FORA_DA_TURMA ? 403 : 400;
+  res.status(status).json(
+    err.message === MENSAGEM_PRAZO_ENCERRADO ? { error: err.message, prazoEncerrado: true } : { error: err.message }
+  );
+};
+
 // POST /api/students/:cpf/roteiros/:id/abrir - Abre o roteiro para responder ou retoma de onde parou
 app.post('/api/students/:cpf/roteiros/:id/abrir', (req: Request, res: Response) => {
   try {
@@ -370,14 +387,7 @@ app.post('/api/students/:cpf/roteiros/:id/abrir', (req: Request, res: Response) 
     }
     res.json(dados);
   } catch (error) {
-    const err = error as Error & { houveAlteracao?: boolean };
-    if (err.houveAlteracao) {
-      triggerSave(); // Save the automatic submission at the deadline
-    }
-    const status =
-      err.message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO ? 404 :
-      err.message === MENSAGEM_ALUNO_FORA_DA_TURMA ? 403 : 400;
-    res.status(status).json({ error: err.message });
+    responderErroDoRoteiroDoAluno(res, error);
   }
 });
 
@@ -397,10 +407,7 @@ app.put('/api/students/:cpf/roteiros/:id/questoes/:questaoId', (req: Request, re
     triggerSave(); // Save to file after recording the answer
     res.json(resultado);
   } catch (error) {
-    const message = (error as Error).message;
-    const status =
-      message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO || message === MENSAGEM_QUESTAO_NAO_ENCONTRADA ? 404 : 400;
-    res.status(status).json({ error: message });
+    responderErroDoRoteiroDoAluno(res, error);
   }
 });
 
@@ -418,9 +425,7 @@ app.post('/api/students/:cpf/roteiros/:id/enviar', (req: Request, res: Response)
     triggerSave(); // Save to file after concluding the roteiro
     res.json(progresso);
   } catch (error) {
-    const message = (error as Error).message;
-    const status = message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO ? 404 : 400;
-    res.status(status).json({ error: message });
+    responderErroDoRoteiroDoAluno(res, error);
   }
 });
 
@@ -496,10 +501,7 @@ app.post('/api/students/:cpf/roteiros/:id/questoes/:questaoId/imagem', (req: Req
       res.json(resultado);
     } catch (error) {
       descartarArquivo(arquivo);
-      const message = (error as Error).message;
-      const status =
-        message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO || message === MENSAGEM_QUESTAO_NAO_ENCONTRADA ? 404 : 400;
-      res.status(status).json({ error: message });
+      responderErroDoRoteiroDoAluno(res, error);
     }
   });
 });

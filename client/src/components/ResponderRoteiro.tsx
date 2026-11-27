@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RoteiroParaResponder, TipoQuestao } from '../types/RoteiroDoAluno';
-import RoteiroAlunoService from '../services/RoteiroAlunoService';
+import RoteiroAlunoService, { ErroDoRoteiro } from '../services/RoteiroAlunoService';
 
 interface ResponderRoteiroProps {
   cpf: string;
   dados: RoteiroParaResponder;
   onVoltar: () => void; // volta para "Meus Roteiros"
   onConcluido: () => void; // roteiro enviado com sucesso
+  onPrazoEncerrado: (mensagem: string) => void; // o prazo acabou enquanto o aluno respondia
 }
 
 const TIPO_LABEL: Record<TipoQuestao, string> = {
@@ -33,7 +34,7 @@ const TIPOS_DE_IMAGEM = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 const TAMANHO_MAXIMO_IMAGEM = 5 * 1024 * 1024; // 5 MB
 
 // Página "Responder Roteiro": abre na próxima questão pendente do aluno
-const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVoltar, onConcluido }) => {
+const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVoltar, onConcluido, onPrazoEncerrado }) => {
   const { roteiro, questoes } = dados;
 
   const [progresso, setProgresso] = useState(dados.progresso);
@@ -48,6 +49,19 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
 
   // Instante em que o aluno chegou à questão atual (base do tempo gravado)
   const inicioRef = useRef<number>(Date.now());
+  // Vira true quando o servidor avisa que o prazo acabou (a página já foi fechada)
+  const prazoEncerradoRef = useRef<boolean>(false);
+
+  // Trata um erro da API: prazo encerrado leva de volta a "Meus Roteiros"; os demais ficam na página
+  const tratarErro = (err: unknown) => {
+    const erroDoRoteiro = err as ErroDoRoteiro;
+    if (erroDoRoteiro.prazoEncerrado) {
+      prazoEncerradoRef.current = true;
+      onPrazoEncerrado(erroDoRoteiro.message);
+    } else {
+      setErro(erroDoRoteiro.message);
+    }
+  };
 
   const questao = questoes[indiceAtual];
 
@@ -115,7 +129,7 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
       setImagem(null);
       return true;
     } catch (err) {
-      setErro((err as Error).message);
+      tratarErro(err);
       return false;
     } finally {
       setEnviando(false);
@@ -151,7 +165,7 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
       await RoteiroAlunoService.enviarRoteiro(cpf, roteiro.id);
       onConcluido();
     } catch (err) {
-      setErro((err as Error).message);
+      tratarErro(err);
       setEnviando(false);
     }
   };
@@ -160,7 +174,7 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
   const handleVoltar = async () => {
     if (enviando) return;
     await gravarQuestaoAtual();
-    onVoltar();
+    if (!prazoEncerradoRef.current) onVoltar();
   };
 
   return (

@@ -59,8 +59,9 @@ const AlunoApp: React.FC = () => {
       const dados = await RoteiroAlunoService.abrirRoteiro(aluno.cpf, roteiroId);
       setRoteiroAberto(dados);
     } catch (err) {
-      setError((err as Error).message);
+      // Recarrega antes de mostrar o erro: loadRoteiros limpa a mensagem ao começar
       loadRoteiros(aluno.cpf); // a situação pode ter mudado (ex.: envio automático no prazo)
+      setError((err as Error).message);
     }
   };
 
@@ -69,6 +70,13 @@ const AlunoApp: React.FC = () => {
     setRoteiroAberto(null);
     setSucesso('Roteiro respondido com sucesso!');
     if (aluno) loadRoteiros(aluno.cpf);
+  };
+
+  // O prazo acabou enquanto o aluno respondia: o servidor enviou o roteiro automaticamente
+  const handlePrazoEncerrado = (mensagem: string) => {
+    setRoteiroAberto(null);
+    if (aluno) loadRoteiros(aluno.cpf); // antes de mostrar o erro: loadRoteiros limpa a mensagem ao começar
+    setError(`${mensagem} As respostas gravadas até agora foram enviadas.`);
   };
 
   const handleVoltarParaRoteiros = () => {
@@ -132,6 +140,7 @@ const AlunoApp: React.FC = () => {
                 dados={roteiroAberto}
                 onVoltar={handleVoltarParaRoteiros}
                 onConcluido={handleRoteiroConcluido}
+                onPrazoEncerrado={handlePrazoEncerrado}
               />
             ) : (
             <>

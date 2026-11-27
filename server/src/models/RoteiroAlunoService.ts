@@ -110,7 +110,9 @@ export class RoteiroAlunoService {
       throw new Error(MENSAGEM_QUESTAO_NAO_ENCONTRADA);
     }
 
-    progresso.salvarQuestao(roteiro, questao, tempo, agora, valor);
+    RoteiroAlunoService.comEnvioAutomatico(progresso, roteiro, agora, () =>
+      progresso.salvarQuestao(roteiro, questao, tempo, agora, valor)
+    );
 
     return {
       progresso: progresso.toJSON(),
@@ -130,7 +132,7 @@ export class RoteiroAlunoService {
       throw new Error(MENSAGEM_ROTEIRO_NAO_INICIADO);
     }
 
-    progresso.concluir(roteiro, agora);
+    RoteiroAlunoService.comEnvioAutomatico(progresso, roteiro, agora, () => progresso.concluir(roteiro, agora));
     return progresso.toJSON();
   }
 
@@ -252,6 +254,21 @@ export class RoteiroAlunoService {
     if (roteiro.aindaNaoAbriu(agora)) return 'ainda_nao_aberto';
     if (roteiro.prazoEncerrado(agora)) return 'prazo_encerrado';
     return 'nao_iniciado';
+  }
+
+  // Antes de alterar o progresso, aplica o envio automático se o prazo acabou.
+  // Se a ação for recusada depois disso (ex.: prazo encerrado), o erro leva houveAlteracao,
+  // para que o envio automático seja gravado mesmo assim.
+  private static comEnvioAutomatico<T>(progresso: RoteiroAluno, roteiro: Roteiro, agora: Date, acao: () => T): T {
+    const enviadoAgora = progresso.enviarSePrazoAcabou(roteiro, agora);
+    try {
+      return acao();
+    } catch (error) {
+      if (enviadoAgora) {
+        Object.assign(error as Error, { houveAlteracao: true });
+      }
+      throw error;
+    }
   }
 
   static nomeDaTurma(turma: Class): string {
