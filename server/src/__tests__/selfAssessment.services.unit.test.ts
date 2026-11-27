@@ -1,37 +1,60 @@
 import { Classes } from '../models/Classes';
 import { Class } from '../models/Class';
 import { Enrollment } from '../models/Enrollment';
-import { SelfAssessmentRequest } from '../models/SelfAssessmentRequest';
 import { NotFoundError } from '../models/DomainError';
 import { Services } from '../services/Services';
+import { DiscrepancyAnalyzer } from '../services/DiscrepancyAnalyzer';
+import { RequestOutcome, SelfAssessmentRequests, SelfAssessmentStatusReport } from '../services/SelfAssessmentRequests';
 
 /**
  * Unit tests of the Services facade: its dependencies (the class collection,
- * the class and the clock) are replaced by stubs, so that only the facade's
- * own work is checked: finding the class, cleaning the CPF and passing
- * today's date to the request. The rules themselves are tested in the domain classes.
+ * the class, the clock and the self-assessment requests service) are
+ * replaced by stubs, so that only the facade's own work is checked: finding
+ * the class, cleaning the CPF and passing today's date along. The rules
+ * themselves are tested in the domain classes and services.
  */
 
 describe('Services (unit, with stubs)', () => {
   const enrollment = {} as Enrollment;
-  const request = {} as SelfAssessmentRequest;
-  let classStub: jest.Mocked<Pick<Class, 'requestSelfAssessment' | 'cancelSelfAssessmentRequest' | 'submitSelfAssessment'>>;
+  const outcome = {} as RequestOutcome;
+  const report = {} as SelfAssessmentStatusReport;
+  let classStub: jest.Mocked<Pick<Class, 'cancelSelfAssessmentRequest' | 'submitSelfAssessment'>>;
   let classesStub: { findClassById: jest.Mock };
+  let requestsStub: jest.Mocked<Pick<SelfAssessmentRequests, 'request' | 'remind' | 'status'>>;
   let services: Services;
 
   beforeEach(() => {
     classStub = {
-      requestSelfAssessment: jest.fn().mockReturnValue(request),
       cancelSelfAssessmentRequest: jest.fn().mockReturnValue(true),
       submitSelfAssessment: jest.fn().mockReturnValue(enrollment)
     };
     classesStub = { findClassById: jest.fn(id => (id === 'ESS-2026-2' ? classStub : undefined)) };
-    services = new Services(classesStub as unknown as Classes, { today: () => '2026-10-15' });
+    requestsStub = {
+      request: jest.fn().mockReturnValue(outcome),
+      remind: jest.fn().mockReturnValue({ remindedStudents: 2 }),
+      status: jest.fn().mockReturnValue(report)
+    };
+    services = new Services(
+      classesStub as unknown as Classes,
+      { today: () => '2026-10-15' },
+      new DiscrepancyAnalyzer(),
+      requestsStub as unknown as SelfAssessmentRequests
+    );
   });
 
-  test('requestSelfAssessment asks the class, with today as the sending date', () => {
-    expect(services.requestSelfAssessment('ESS-2026-2', '2026-10-20')).toBe(request);
-    expect(classStub.requestSelfAssessment).toHaveBeenCalledWith('2026-10-20', '2026-10-15');
+  test('requestSelfAssessment asks the requests service, for the class, with today as the sending date', () => {
+    expect(services.requestSelfAssessment('ESS-2026-2', '2026-10-20')).toBe(outcome);
+    expect(requestsStub.request).toHaveBeenCalledWith(classStub, '2026-10-20', '2026-10-15');
+  });
+
+  test('remindPendingStudents asks the requests service, for the class, with today as the reminder date', () => {
+    expect(services.remindPendingStudents('ESS-2026-2')).toEqual({ remindedStudents: 2 });
+    expect(requestsStub.remind).toHaveBeenCalledWith(classStub, '2026-10-15');
+  });
+
+  test('selfAssessmentStatus asks the requests service for the status of the class', () => {
+    expect(services.selfAssessmentStatus('ESS-2026-2')).toBe(report);
+    expect(requestsStub.status).toHaveBeenCalledWith(classStub);
   });
 
   test('cancelSelfAssessmentRequest asks the class', () => {
@@ -45,9 +68,18 @@ describe('Services (unit, with stubs)', () => {
     expect(classStub.submitSelfAssessment).toHaveBeenCalledWith('12345678901', grades);
   });
 
-  test('an unknown class is not found, and the class is never asked', () => {
-    expect(() => services.submitSelfAssessment('12345678901', 'Nope-2026-2', { Tests: 'MA' }))
-      .toThrow(new NotFoundError('Class not found'));
+  test('an unknown class is not found, and neither the class nor the requests service is asked', () => {
+    for (const operation of [
+      () => services.submitSelfAssessment('12345678901', 'Nope-2026-2', { Tests: 'MA' }),
+      () => services.requestSelfAssessment('Nope-2026-2', '2026-10-20'),
+      () => services.remindPendingStudents('Nope-2026-2'),
+      () => services.selfAssessmentStatus('Nope-2026-2')
+    ]) {
+      expect(operation).toThrow(new NotFoundError('Class not found'));
+    }
     expect(classStub.submitSelfAssessment).not.toHaveBeenCalled();
+    expect(requestsStub.request).not.toHaveBeenCalled();
+    expect(requestsStub.remind).not.toHaveBeenCalled();
+    expect(requestsStub.status).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-Feature: Self-assessment request
+  Feature: Self-assessment request
 
   As a professor responsible for a class
   I want to request the self-assessment of the students of my class and remind those who have not completed it yet

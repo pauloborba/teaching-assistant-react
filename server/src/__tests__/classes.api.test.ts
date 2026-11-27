@@ -187,7 +187,8 @@ describe('Enrollment endpoints', () => {
       selfAssessments: [],
       averageBeforeFinalExam: null,
       averageAfterFinalExam: null,
-      failedByAbsence: false
+      failedByAbsence: false,
+      lastSelfAssessmentReminder: null
     });
     const list = await request(app).get('/api/classes').expect(200);
     expect(list.body[0].enrollments).toHaveLength(1);

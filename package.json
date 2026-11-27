@@ -32,5 +32,9 @@
   "workspaces": [
     "client",
     "server"
-  ]
+  ],
+  "allowScripts": {
+    "puppeteer@24.30.0": true,
+    "unrs-resolver@1.11.1": true
+  }
 }

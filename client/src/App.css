@@ -1302,3 +1302,28 @@ tbody tr:last-child td {
 .self-assessment-row .self-assessment-label {
   padding-left: 1.5rem;
 }
+
+/* Self-assessment requests page: the request and reminder controls, and the status of the students */
+.self-assessment-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.self-assessment-request-actions label {
+  font-weight: 600;
+}
+
+.self-assessment-request-actions input {
+  width: 9rem;
+  padding: 0.5rem;
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+}
+
+.self-assessment-summary {
+  font-weight: 600;
+  margin: 1rem 0;
+}

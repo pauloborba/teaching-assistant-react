@@ -21,6 +21,7 @@ import { AverageCalculationSpecification } from '../models/AverageCalculationSpe
  *     "enrollments": [{
  *       "studentCPF" (11 digits), "evaluations": [{ "goal", "grade" }],
  *       "selfAssessments": [{ "goal", "grade" }],
+ *       "lastSelfAssessmentReminder" (yyyy-mm-dd or null),
  *       "averageBeforeFinalExam", "averageAfterFinalExam" (numbers or null), "failedByAbsence" (boolean)
  *     }]
  *
@@ -62,6 +63,7 @@ export class JsonFileRepository implements AppStateRepository {
             studentCPF: enrollment.getStudent().getCPF(),
             evaluations: enrollment.getEvaluations().map(evaluation => evaluation.toJSON()),
             selfAssessments: enrollment.getSelfAssessments().map(evaluation => evaluation.toJSON()),
+            lastSelfAssessmentReminder: enrollment.getLastSelfAssessmentReminder(),
             averageBeforeFinalExam: enrollment.getAverageBeforeFinalExam(),
             averageAfterFinalExam: enrollment.getAverageAfterFinalExam(),
             failedByAbsence: enrollment.getFailedByAbsence()
@@ -179,6 +181,14 @@ export class JsonFileRepository implements AppStateRepository {
       }
       if (Array.isArray(enrollmentData.selfAssessments)) {
         enrollment.submitSelfAssessment(enrollmentData.selfAssessments.map((evalData: any) => Evaluation.fromJSON(evalData)));
+      }
+      // Absent from files written before the self-assessment reminders existed
+      if (enrollmentData.lastSelfAssessmentReminder) {
+        try {
+          enrollment.recordSelfAssessmentReminder(enrollmentData.lastSelfAssessmentReminder);
+        } catch (error) {
+          console.error(`Error loading the last self-assessment reminder of ${enrollmentData.studentCPF}:`, error);
+        }
       }
       // Averages and attendance status, when present in the file. The names
       // on the right of each ?? are the ones used by previous versions.

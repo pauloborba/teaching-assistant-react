@@ -18,7 +18,10 @@ interface ClassPage {
 }
 
 const PAGES: Record<string, ClassPage> = {
-  Evaluations: { tab: 'evaluations-tab', classSelect: 'evaluations-class-select', loaded: 'evaluation-matrix' }
+  Evaluations: { tab: 'evaluations-tab', classSelect: 'evaluations-class-select', loaded: 'evaluation-matrix' },
+  'Self-assessment requests': {
+    tab: 'self-assessment-requests-tab', classSelect: 'self-assessment-requests-class-select', loaded: 'self-assessment-status'
+  }
 };
 
 async function openClassPage(pageName: string, className: string): Promise<void> {

@@ -129,7 +129,8 @@ describe('Enrollment', () => {
       selfAssessments: [],
       averageBeforeFinalExam: 7.5,
       averageAfterFinalExam: 8,
-      failedByAbsence: true
+      failedByAbsence: true,
+      lastSelfAssessmentReminder: null
     });
   });
 

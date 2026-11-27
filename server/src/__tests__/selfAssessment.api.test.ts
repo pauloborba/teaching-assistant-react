@@ -40,7 +40,7 @@ describe('Self-assessment request endpoints', () => {
 
   test('POST creates the request, sent today, and the class shows it', async () => {
     const response = await request(app).post(REQUEST_PATH).send({ deadline: '2026-10-20' }).expect(201);
-    expect(response.body).toEqual({ deadline: '2026-10-20', sentDate: '2026-10-08' });
+    expect(response.body).toEqual({ deadline: '2026-10-20', sentDate: '2026-10-08', notifiedStudents: 1 });
     const classes = await request(app).get('/api/classes').expect(200);
     expect(classes.body[0].selfAssessmentRequest).toEqual({ deadline: '2026-10-20', sentDate: '2026-10-08' });
   });

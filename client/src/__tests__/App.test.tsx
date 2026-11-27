@@ -11,6 +11,9 @@ jest.mock('../services/StudentService', () => ({
 jest.mock('../services/ClassService', () => ({
   classService: { getAllClasses: jest.fn(), addClass: jest.fn(), updateClass: jest.fn(), deleteClass: jest.fn() }
 }));
+jest.mock('../services/SelfAssessmentRequestService', () => ({
+  selfAssessmentRequestService: { request: jest.fn(), remind: jest.fn(), getStatus: jest.fn() }
+}));
 jest.mock('../services/EnrollmentService', () => ({
   enrollmentService: { enrollStudent: jest.fn(), updateEvaluation: jest.fn() }
 }));
@@ -34,7 +37,7 @@ describe('App', () => {
     expect(screen.getByTestId('self-assessment-tab')).toHaveTextContent('My self-assessment');
     // The discrepancies are shown in the Evaluations tab, not in a tab of their own
     expect(screen.getAllByRole('button').filter(b => b.className.includes('tab-button')).map(b => b.textContent))
-      .toEqual(['Students', 'Evaluations', 'Classes', 'My self-assessment']);
+      .toEqual(['Students', 'Evaluations', 'Classes', 'My self-assessment', 'Self-assessment requests']);
     expect(screen.queryByTestId('discrepancies-tab')).not.toBeInTheDocument();
     expect(await screen.findByTestId('student-row-123.456.789-01')).toBeInTheDocument();
     expect(screen.getByTestId('student-row-987.654.321-00')).toBeInTheDocument();
@@ -76,6 +79,15 @@ describe('App', () => {
     await user.click(screen.getByTestId('evaluations-tab'));
     expect(screen.getByRole('heading', { name: 'Evaluations' })).toBeInTheDocument();
     expect(screen.queryByTestId('student-form')).not.toBeInTheDocument();
+  });
+
+  test('switches to the Self-assessment requests tab, which offers the classes', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByTestId('self-assessment-requests-tab'));
+    expect(screen.getByTestId('self-assessment-requests-tab')).toHaveClass('active');
+    expect(screen.getByRole('heading', { name: 'Self-assessment requests' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Software Engineering (2025/1)' })).toBeInTheDocument();
   });
 
   test('Edit puts the student in the form; Cancel leaves edit mode', async () => {

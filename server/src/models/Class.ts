@@ -159,6 +159,16 @@ export class Class {
     return this.selfAssessmentRequest;
   }
 
+  /** The enrollments of the students who have not completed the self-assessment, in enrollment order. */
+  pendingSelfAssessmentEnrollments(): Enrollment[] {
+    return this.enrollments.filter(enrollment => !enrollment.hasCompletedSelfAssessment());
+  }
+
+  /** The name of the class as people read it, e.g. "ESS (2026/2)". */
+  getDisplayName(): string {
+    return `${this.topic} (${this.year}/${this.semester})`;
+  }
+
   /** Withdraws the self-assessment request; tells whether there was one. */
   cancelSelfAssessmentRequest(): boolean {
     const hadRequest = this.selfAssessmentRequest !== null;

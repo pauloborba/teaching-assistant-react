@@ -1,5 +1,7 @@
 import { Student } from './Student';
-import { Evaluation, Grade } from './Evaluation';
+import { EVALUATION_GOALS, Evaluation, Goal, Grade } from './Evaluation';
+import { isIsoDate } from './Dates';
+import { DomainError } from './DomainError';
 
 /**
  * A student's participation in a class: the grades the professor assigned to
@@ -17,6 +19,8 @@ export class Enrollment {
   private failedByAbsence: boolean;
   // Grades the student assigned to themselves
   private selfAssessments: Evaluation[];
+  // Date (ISO) of the last self-assessment reminder sent to the student; null if none
+  private lastSelfAssessmentReminder: string | null = null;
 
   constructor(student: Student, evaluations: Evaluation[] = [], averageBeforeFinalExam: number | null = null, averageAfterFinalExam: number | null = null, failedByAbsence: boolean = false, selfAssessments: Evaluation[] = []) {
     this.student = student;
@@ -107,6 +111,38 @@ export class Enrollment {
     return [...this.selfAssessments];
   }
 
+  /** How many goals of the class have a self-assessment grade. */
+  gradedSelfAssessmentGoals(): number {
+    return EVALUATION_GOALS.filter(goal => this.hasSelfAssessmentFor(goal)).length;
+  }
+
+  /** The goals of the class still without a self-assessment grade, in the order of the goals. */
+  missingSelfAssessmentGoals(): Goal[] {
+    return EVALUATION_GOALS.filter(goal => !this.hasSelfAssessmentFor(goal));
+  }
+
+  /** The self-assessment is completed when every goal of the class has a self-assessment grade. */
+  hasCompletedSelfAssessment(): boolean {
+    return this.missingSelfAssessmentGoals().length === 0;
+  }
+
+  private hasSelfAssessmentFor(goal: Goal): boolean {
+    return this.selfAssessments.some(evaluation => evaluation.getGoal() === goal);
+  }
+
+  /** The date (ISO) the student was last reminded of the self-assessment, or null if never. */
+  getLastSelfAssessmentReminder(): string | null {
+    return this.lastSelfAssessmentReminder;
+  }
+
+  /** Records that the student was reminded of the self-assessment on the given date (ISO). */
+  recordSelfAssessmentReminder(date: string): void {
+    if (!isIsoDate(date)) {
+      throw new DomainError('The reminder date must be a date in the format yyyy-mm-dd');
+    }
+    this.lastSelfAssessmentReminder = date;
+  }
+
   // Get evaluation for a specific goal
   getEvaluationForGoal(goal: string): Evaluation | undefined {
     return this.evaluations.find(evaluation => evaluation.getGoal() === goal);
@@ -120,7 +156,8 @@ export class Enrollment {
       selfAssessments: this.selfAssessments.map(evaluation => evaluation.toJSON()),
       averageBeforeFinalExam: this.averageBeforeFinalExam,
       averageAfterFinalExam: this.averageAfterFinalExam,
-      failedByAbsence: this.failedByAbsence
+      failedByAbsence: this.failedByAbsence,
+      lastSelfAssessmentReminder: this.lastSelfAssessmentReminder
     };
   }
 
@@ -132,6 +169,7 @@ export class Enrollment {
     averageBeforeFinalExam?: number | null;
     averageAfterFinalExam?: number | null;
     failedByAbsence?: boolean;
+    lastSelfAssessmentReminder?: string | null;
   }, student: Student): Enrollment {
     const evaluations = data.evaluations
       ? data.evaluations.map((evalData: any) => Evaluation.fromJSON(evalData))
@@ -146,6 +184,11 @@ export class Enrollment {
       ? data.selfAssessments.map((evalData: any) => Evaluation.fromJSON(evalData))
       : [];
 
-    return new Enrollment(student, evaluations, averageBeforeFinalExam, averageAfterFinalExam, failedByAbsence, selfAssessments);
+    const enrollment = new Enrollment(student, evaluations, averageBeforeFinalExam, averageAfterFinalExam, failedByAbsence, selfAssessments);
+    // Absent from JSON written before the self-assessment reminders existed
+    if (data.lastSelfAssessmentReminder) {
+      enrollment.recordSelfAssessmentReminder(data.lastSelfAssessmentReminder);
+    }
+    return enrollment;
   }
 }

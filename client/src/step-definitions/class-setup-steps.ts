@@ -1,7 +1,7 @@
 import { Given, DataTable } from '@cucumber/cucumber';
 import expect from 'expect';
 import {
-  api, apiOk, classPath, classRef, cpfOf, createFreshClass, enrollmentOf, enrollmentPath, ensureStudent, isoDate,
+  api, apiOk, classPath, classRef, cpfOf, createFreshClass, enrollmentOf, enrollmentPath, ensureStudent, fixToday, isoDate,
   isoDateShiftedBy, storedSelfAssessment, submitSelfAssessment
 } from './support/api';
 import { EVALUATION_GOALS as GOALS } from '../types/Evaluation';
@@ -31,7 +31,10 @@ Given('the student {string} is not enrolled in the class {string}', async functi
   expect(await enrollmentOf(className, studentName)).toBeUndefined();
 });
 
+// The request is made the day before the deadline, as a request must be made before its deadline;
+// a later step of the scenario fixes the day the rest of it happens on
 Given('the class {string} has a self-assessment request with deadline {string}', async function (className: string, deadline: string) {
+  await fixToday(isoDateShiftedBy(deadline, -1));
   await apiOk('POST', `${classPath(className)}/self-assessment-request`, { deadline: isoDate(deadline) });
 });
 
@@ -43,11 +46,11 @@ Given('the class {string} has no self-assessment request', async function (class
 });
 
 Given('today is before the deadline {string}', async function (deadline: string) {
-  await apiOk('PUT', '/api/test/clock', { today: isoDateShiftedBy(deadline, -1) });
+  await fixToday(isoDateShiftedBy(deadline, -1));
 });
 
 Given('today is after the deadline {string}', async function (deadline: string) {
-  await apiOk('PUT', '/api/test/clock', { today: isoDateShiftedBy(deadline, 1) });
+  await fixToday(isoDateShiftedBy(deadline, 1));
 });
 
 // The classes of a scenario are created anew, so this checks the state rather than changing it

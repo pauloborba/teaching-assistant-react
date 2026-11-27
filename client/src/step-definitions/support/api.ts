@@ -171,6 +171,23 @@ export async function enrollmentOf(className: string, studentName: string): Prom
   return enrollments.body.find((e: any) => e.student.cpf === cpfOf(studentName));
 }
 
+/** The date (ISO) the scenario fixed as today, or null while it fixed none. */
+let fixedToday: string | null = null;
+
+/** Fixes the date the server takes as today, and remembers it for the steps that mention "today". */
+export async function fixToday(isoToday: string): Promise<void> {
+  await apiOk('PUT', '/api/test/clock', { today: isoToday });
+  fixedToday = isoToday;
+}
+
+/** The date (ISO) the scenario fixed as today; fails the step when it fixed none. */
+export function requireFixedToday(): string {
+  if (!fixedToday) {
+    throw new Error('The scenario mentions "today" but did not fix the date: add a step like "today is before the deadline"');
+  }
+  return fixedToday;
+}
+
 /** The response to the last request a When step sent to the server. */
 let lastResponse: ApiResponse | undefined;
 
@@ -196,6 +213,9 @@ After(async function () {
   createdStudents.clear();
   thresholds.clear();
   lastResponse = undefined;
+  fixedToday = null;
   // Back to the real date, in case the scenario fixed one
   await api('PUT', '/api/test/clock', { today: null });
+  // Forget the emails the scenario made the server send
+  await api('DELETE', '/api/test/emails');
 });

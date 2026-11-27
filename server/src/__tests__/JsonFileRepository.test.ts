@@ -36,6 +36,7 @@ describe('JsonFileRepository', () => {
     enrollment.setFailedByAbsence(true);
     se.requestSelfAssessment('2026-10-20', '2026-10-08');
     enrollment.submitSelfAssessment([new Evaluation('Design', 'MPA')]);
+    enrollment.recordSelfAssessmentReminder('2026-10-15');
     se.setDiscrepancyThreshold(1);
     return { students, classes };
   };
@@ -67,6 +68,7 @@ describe('JsonFileRepository', () => {
           studentCPF: '12345678901',
           evaluations: [{ goal: 'Design', grade: 'MA' }],
           selfAssessments: [{ goal: 'Design', grade: 'MPA' }],
+          lastSelfAssessmentReminder: '2026-10-15',
           averageBeforeFinalExam: 8.5,
           averageAfterFinalExam: null,
           failedByAbsence: true
@@ -91,6 +93,7 @@ describe('JsonFileRepository', () => {
     expect(enrollment.getAverageAfterFinalExam()).toBeNull();
     expect(enrollment.getFailedByAbsence()).toBe(true);
     expect(enrollment.toJSON().selfAssessments).toEqual([{ goal: 'Design', grade: 'MPA' }]);
+    expect(enrollment.getLastSelfAssessmentReminder()).toBe('2026-10-15');
     expect(classes.findClassById('Software Engineering-2025-1')!.getSelfAssessmentRequest()?.toJSON())
       .toEqual({ deadline: '2026-10-20', sentDate: '2026-10-08' });
     expect(classes.findClassById('Software Engineering-2025-1')!.getDiscrepancyThreshold()).toBe(1);
@@ -155,6 +158,26 @@ describe('JsonFileRepository', () => {
     // Files written before the self-assessment existed have neither field
     expect(classes.findClassById('SE-2025-1')!.getSelfAssessmentRequest()).toBeNull();
     expect(enrollment.getSelfAssessments()).toEqual([]);
+    expect(enrollment.getLastSelfAssessmentReminder()).toBeNull();
+  });
+
+  test('load drops an invalid last reminder, keeping the enrollment', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify({
+      students: [{ name: 'Ana Lima', cpf: '12345678901', email: 'ana@cin.ufpe.br' }],
+      classes: [{
+        topic: 'SE', semester: 1, year: 2025,
+        averageCalculationSpecification: DEFAULT_AVERAGE_CALCULATION_SPECIFICATION.toJSON(),
+        enrollments: [{ studentCPF: '12345678901', evaluations: [], lastSelfAssessmentReminder: '15/10/2026' }]
+      }]
+    }));
+    const students = new StudentSet();
+    const classes = new Classes();
+    repository.load(students, classes);
+    expect(classes.findClassById('SE-2025-1')!.getEnrollments()[0].getLastSelfAssessmentReminder()).toBeNull();
+    expect(consoleError).toHaveBeenCalledWith('Error loading the last self-assessment reminder of 12345678901:', expect.any(Error));
+    consoleError.mockRestore();
   });
 
   test('load drops a self-assessment request with invalid dates, keeping the class and its grades', () => {

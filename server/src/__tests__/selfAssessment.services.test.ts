@@ -53,8 +53,9 @@ describe('Services (self-assessment)', () => {
   });
 
   test('a request is sent today, with the given deadline', () => {
-    const request = services.requestSelfAssessment(CLASS_ID, '2026-10-20');
+    const { request, notifiedStudents } = services.requestSelfAssessment(CLASS_ID, '2026-10-20');
     expect(request.toJSON()).toEqual({ deadline: '2026-10-20', sentDate: '2026-10-08' });
+    expect(notifiedStudents).toBe(1);
     expect(classes.findClassById(CLASS_ID)!.getSelfAssessmentRequest()).toBe(request);
   });
 

@@ -27,3 +27,6 @@ docs/ddd-model.svg
 
 # Data of the server started for the acceptance tests (npm run dev:acceptance)
 server/data/acceptance-data.json
+
+# SMTP settings of the server, with the password (see server/.env.example)
+server/.env
