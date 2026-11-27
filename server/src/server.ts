@@ -25,6 +25,7 @@ import {
   MENSAGEM_ALUNO_FORA_DA_TURMA,
   MENSAGEM_QUESTAO_NAO_ENCONTRADA
 } from './models/RoteiroAlunoService';
+import { MENSAGEM_IMAGEM_INVALIDA } from './models/RoteiroAluno';
 
 // usado para ler arquivos em POST
 const multer = require('multer');
@@ -38,6 +39,10 @@ const PORT = 3005;
 // Middleware
 app.use(cors());
 app.use(express.json());
+
+// Imagens enviadas como resposta aos roteiros (ex.: /uploads/respostas/r2/77777777777/q5-1764280000000.png)
+const UPLOADS_DIR = path.resolve('./uploads');
+app.use('/uploads', express.static(UPLOADS_DIR));
 
 // In-memory storage with file persistence
 const studentSet = new StudentSet();
@@ -417,6 +422,86 @@ app.post('/api/students/:cpf/roteiros/:id/enviar', (req: Request, res: Response)
     const status = message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO ? 404 : 400;
     res.status(status).json({ error: message });
   }
+});
+
+// Upload da imagem de resposta: grava em uploads/respostas/<roteiro>/<cpf>/<questao>-<timestamp>.<ext>
+const EXTENSAO_POR_TIPO: Record<string, string> = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/gif': '.gif',
+  'image/webp': '.webp'
+};
+const TAMANHO_MAXIMO_IMAGEM = 5 * 1024 * 1024; // 5 MB
+const segmentoSeguro = (texto: string): string => texto.replace(/[^A-Za-z0-9_-]/g, '_');
+
+const uploadImagemResposta = multer({
+  storage: multer.diskStorage({
+    destination: (req: Request, _file: any, cb: (erro: Error | null, pasta: string) => void) => {
+      const pasta = path.join(
+        UPLOADS_DIR,
+        'respostas',
+        segmentoSeguro(req.params.id),
+        segmentoSeguro(cleanCPF(req.params.cpf))
+      );
+      fs.mkdirSync(pasta, { recursive: true });
+      cb(null, pasta);
+    },
+    filename: (req: Request, file: any, cb: (erro: Error | null, nome: string) => void) => {
+      cb(null, `${segmentoSeguro(req.params.questaoId)}-${Date.now()}${EXTENSAO_POR_TIPO[file.mimetype]}`);
+    }
+  }),
+  limits: { fileSize: TAMANHO_MAXIMO_IMAGEM },
+  fileFilter: (_req: Request, file: any, cb: (erro: Error | null, aceitar: boolean) => void) => {
+    cb(null, file.mimetype in EXTENSAO_POR_TIPO);
+  }
+});
+
+// Remove o arquivo enviado quando a resposta não pôde ser gravada
+const descartarArquivo = (arquivo?: { path: string }): void => {
+  if (arquivo) {
+    fs.unlink(arquivo.path, () => undefined);
+  }
+};
+
+// POST /api/students/:cpf/roteiros/:id/questoes/:questaoId/imagem - Grava uma imagem como resposta
+// Corpo multipart: imagem (arquivo) e tempo (segundos gastos nesta passagem pela questão)
+app.post('/api/students/:cpf/roteiros/:id/questoes/:questaoId/imagem', (req: Request, res: Response) => {
+  uploadImagemResposta.single('imagem')(req, res, (erroUpload: any) => {
+    const arquivo = (req as any).file as { path: string } | undefined;
+    try {
+      if (erroUpload) {
+        const message = erroUpload.code === 'LIMIT_FILE_SIZE' ? 'A imagem deve ter no máximo 5 MB.' : erroUpload.message;
+        return res.status(400).json({ error: message });
+      }
+      if (!arquivo) {
+        return res.status(400).json({ error: MENSAGEM_IMAGEM_INVALIDA });
+      }
+
+      const { cpf, id, questaoId } = req.params;
+      const cleanedCPF = cleanCPF(cpf);
+
+      if (!studentSet.findStudentByCPF(cleanedCPF)) {
+        descartarArquivo(arquivo);
+        return res.status(404).json({ error: 'Student not found' });
+      }
+      if (questaoList.findById(questaoId)?.getTipo() !== 'imagem') {
+        descartarArquivo(arquivo);
+        return res.status(400).json({ error: 'Esta questão não aceita imagem como resposta.' });
+      }
+
+      // Caminho relativo à pasta do servidor, com "/" (ex.: uploads/respostas/r2/777.../q5-....png)
+      const valor = path.relative(path.resolve('.'), arquivo.path).split(path.sep).join('/');
+      const resultado = roteiroAlunoService.salvarQuestao(id, cleanedCPF, questaoId, Number(req.body.tempo), new Date(), valor);
+      triggerSave(); // Save to file after recording the answer
+      res.json(resultado);
+    } catch (error) {
+      descartarArquivo(arquivo);
+      const message = (error as Error).message;
+      const status =
+        message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO || message === MENSAGEM_QUESTAO_NAO_ENCONTRADA ? 404 : 400;
+      res.status(status).json({ error: message });
+    }
+  });
 });
 
 // GET /api/classes - Get all classes

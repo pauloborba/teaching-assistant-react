@@ -10,6 +10,7 @@ export const MENSAGEM_ROTEIRO_NAO_ABERTO = 'Este roteiro ainda não está aberto
 export const MENSAGEM_QUESTAO_FORA_DO_ROTEIRO = 'A questão não pertence a este roteiro.';
 export const MENSAGEM_QUESTOES_PENDENTES = 'Responda todas as questões antes de enviar o roteiro.';
 export const MENSAGEM_ALTERNATIVA_INVALIDA = 'Escolha uma das alternativas da questão.';
+export const MENSAGEM_IMAGEM_INVALIDA = 'Envie uma imagem PNG, JPG, GIF ou WEBP.';
 
 export class RoteiroAluno {
   private readonly roteiroId: string;
@@ -106,6 +107,11 @@ export class RoteiroAluno {
       if (!alternativas.some(alternativa => alternativa.id === valorInformado)) {
         throw new Error(MENSAGEM_ALTERNATIVA_INVALIDA);
       }
+    }
+
+    // Imagem: o valor é o caminho do arquivo enviado, que precisa ser uma imagem
+    if (valorInformado !== null && questao.getTipo() === 'imagem' && !/\.(png|jpe?g|gif|webp)$/i.test(valorInformado)) {
+      throw new Error(MENSAGEM_IMAGEM_INVALIDA);
     }
     const indice = this.respostas.findIndex(r => r.getQuestaoId() === questao.getId());
     const anterior = indice >= 0 ? this.respostas[indice] : undefined;

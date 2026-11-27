@@ -3,6 +3,41 @@ import { RoteiroDoAluno, RoteiroParaResponder, ResultadoSalvarQuestao } from '..
 const API_BASE_URL = 'http://localhost:3005';
 
 class RoteiroAlunoService {
+  // Endereço de uma imagem enviada como resposta (o valor gravado é o caminho no servidor)
+  static urlDaImagem(caminho: string): string {
+    return `${API_BASE_URL}/${caminho}`;
+  }
+
+  // Grava uma imagem como resposta, junto com o tempo gasto na questão (em segundos)
+  static async salvarImagem(
+    cpf: string,
+    roteiroId: string,
+    questaoId: string,
+    tempo: number,
+    imagem: File
+  ): Promise<ResultadoSalvarQuestao> {
+    try {
+      const formData = new FormData();
+      formData.append('imagem', imagem);
+      formData.append('tempo', String(tempo));
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/students/${encodeURIComponent(cpf)}/roteiros/${encodeURIComponent(roteiroId)}/questoes/${encodeURIComponent(questaoId)}/imagem`,
+        { method: 'POST', body: formData }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to upload image');
+      }
+
+      return response.json();
+    } catch (error) {
+      console.error('Error uploading image:', error);
+      throw error;
+    }
+  }
+
   
   static async getRoteirosDoAluno(cpf: string): Promise<RoteiroDoAluno[]> {
     try {

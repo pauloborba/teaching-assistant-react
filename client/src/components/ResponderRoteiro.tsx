@@ -29,6 +29,9 @@ const ESTADO_LABEL: Record<EstadoQuestao, string> = {
   nao_vista: 'Ainda não vista',
 };
 
+const TIPOS_DE_IMAGEM = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+const TAMANHO_MAXIMO_IMAGEM = 5 * 1024 * 1024; // 5 MB
+
 // Página "Responder Roteiro": abre na próxima questão pendente do aluno
 const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVoltar, onConcluido }) => {
   const { roteiro, questoes } = dados;
@@ -38,6 +41,8 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
     Math.max(0, questoes.findIndex(q => q.id === dados.proximaQuestaoId))
   );
   const [valor, setValor] = useState<string>('');
+  const [imagem, setImagem] = useState<File | null>(null); // imagem escolhida e ainda não gravada
+  const [previaImagem, setPreviaImagem] = useState<string>('');
   const [enviando, setEnviando] = useState<boolean>(false);
   const [erro, setErro] = useState<string>('');
 
@@ -52,8 +57,36 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
     inicioRef.current = Date.now();
     setErro('');
     setValor(progresso.respostas.find(r => r.questaoId === questoes[indiceAtual]?.id)?.valor ?? '');
+    setImagem(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [indiceAtual]);
+
+  // Prévia da imagem escolhida (liberada ao trocar de imagem ou sair da página)
+  useEffect(() => {
+    if (!imagem) {
+      setPreviaImagem('');
+      return;
+    }
+    const url = URL.createObjectURL(imagem);
+    setPreviaImagem(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imagem]);
+
+  const handleEscolherImagem = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const arquivo = e.target.files?.[0] ?? null;
+    e.target.value = ''; // permite escolher o mesmo arquivo de novo
+    if (!arquivo) return;
+    if (!TIPOS_DE_IMAGEM.includes(arquivo.type)) {
+      setErro('Envie uma imagem PNG, JPG, GIF ou WEBP.');
+      return;
+    }
+    if (arquivo.size > TAMANHO_MAXIMO_IMAGEM) {
+      setErro('A imagem deve ter no máximo 5 MB.');
+      return;
+    }
+    setErro('');
+    setImagem(arquivo);
+  };
 
   // Estado de cada questão no mini gráfico
   const estadoDa = (indice: number): EstadoQuestao => {
@@ -64,7 +97,7 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
   };
 
   // Antes de sair da questão atual, grava o tempo gasto nela e o rascunho da resposta:
-  // o texto escrito ou a alternativa marcada passa a ser a resposta.
+  // o texto escrito, a alternativa marcada ou a imagem escolhida passa a ser a resposta.
   // Com o campo vazio, só o tempo é gravado (a resposta anterior, se houver, é mantida).
   // Devolve false se não foi possível gravar (ex.: prazo encerrado).
   const gravarQuestaoAtual = async (): Promise<boolean> => {
@@ -74,8 +107,12 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
     try {
       setEnviando(true);
       setErro('');
-      const resultado = await RoteiroAlunoService.salvarQuestao(cpf, roteiro.id, questao.id, tempo, rascunho);
+      const resultado =
+        questao.tipo === 'imagem' && imagem
+          ? await RoteiroAlunoService.salvarImagem(cpf, roteiro.id, questao.id, tempo, imagem)
+          : await RoteiroAlunoService.salvarQuestao(cpf, roteiro.id, questao.id, tempo, rascunho);
       setProgresso(resultado.progresso);
+      setImagem(null);
       return true;
     } catch (err) {
       setErro((err as Error).message);
@@ -100,7 +137,9 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
   const outrasRespondidas = !!questao && questoes.every(q => q.id === questao.id || estaRespondida(q.id));
   const atualTemResposta =
     !!questao &&
-    (((questao.tipo === 'texto' || questao.tipo === 'multipla') && valor.trim().length > 0) || estaRespondida(questao.id));
+    (((questao.tipo === 'texto' || questao.tipo === 'multipla') && valor.trim().length > 0) ||
+      (questao.tipo === 'imagem' && imagem !== null) ||
+      estaRespondida(questao.id));
   const podeConfirmarEnvio = outrasRespondidas && atualTemResposta;
 
   // Grava a questão atual e conclui o roteiro
@@ -216,6 +255,34 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
                 onChange={e => { setValor(e.target.value); setErro(''); }}
                 data-testid="resposta-texto"
               />
+            </div>
+          )}
+
+          {questao.tipo === 'imagem' && (
+            <div className="form-group questao-resposta questao-imagem">
+              <label htmlFor="resposta-imagem">Sua resposta (imagem PNG, JPG, GIF ou WEBP, até 5 MB):</label>
+              <input
+                id="resposta-imagem"
+                type="file"
+                accept={TIPOS_DE_IMAGEM.join(',')}
+                onChange={handleEscolherImagem}
+                data-testid="resposta-imagem"
+              />
+              {previaImagem ? (
+                <figure className="questao-imagem-previa">
+                  <img src={previaImagem} alt="Imagem escolhida" />
+                  <figcaption>{imagem?.name} (será gravada ao sair da questão ou confirmar o envio)</figcaption>
+                </figure>
+              ) : valor ? (
+                <figure className="questao-imagem-previa">
+                  <img
+                    src={RoteiroAlunoService.urlDaImagem(valor)}
+                    alt="Imagem enviada"
+                    onError={e => { e.currentTarget.style.display = 'none'; }}
+                  />
+                  <figcaption>Imagem enviada</figcaption>
+                </figure>
+              ) : null}
             </div>
           )}
 
