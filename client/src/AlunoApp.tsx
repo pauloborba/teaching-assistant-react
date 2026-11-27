@@ -157,7 +157,7 @@ const AlunoApp: React.FC = () => {
                 onClick={() => setActiveTab('roteiros')}
                 data-testid="roteiros-tab"
               >
-                Roteiros
+                Meus Roteiros
               </button>
             </div>
 

@@ -18,6 +18,7 @@ export interface RoteiroDoAluno {
   questoesRespondidas: number;
   situacao: SituacaoRoteiro;
   disponivel: boolean;
+  dataEnvio: string | null; // quando o roteiro foi respondido ou enviado
 }
 
 export const SITUACAO_LABEL: Record<SituacaoRoteiro, string> = {

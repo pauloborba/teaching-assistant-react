@@ -1393,6 +1393,15 @@ tbody tr:last-child td {
   box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
 }
 
+.roteiros-list .abrir-roteiro-btn-encerrado {
+  background: #e2e8f0;
+  color: #4a5568;
+}
+
+.roteiro-sem-acao {
+  color: #a0aec0;
+}
+
 .responder-roteiro {
   display: flex;
   flex-direction: column;

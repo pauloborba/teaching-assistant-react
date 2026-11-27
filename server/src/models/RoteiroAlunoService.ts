@@ -32,6 +32,7 @@ export interface RoteiroDoAlunoResumo {
   questoesRespondidas: number;
   situacao: SituacaoRoteiro;
   disponivel: boolean;
+  dataEnvio: string | null; // quando o roteiro foi respondido ou enviado
 }
 
 export interface ResultadoListagem {
@@ -242,7 +243,8 @@ export class RoteiroAlunoService {
           totalQuestoes: roteiro.getTotalQuestoes(),
           questoesRespondidas: progresso ? progresso.getQuantidadeRespondidas() : 0,
           situacao,
-          disponivel: roteiro.aberto(agora) && (situacao === 'nao_iniciado' || situacao === 'em_andamento')
+          disponivel: roteiro.aberto(agora) && (situacao === 'nao_iniciado' || situacao === 'em_andamento'),
+          dataEnvio: progresso?.getDataEnvio()?.toISOString() ?? null
         };
       })
       .sort((a, b) => a.prazoEntrega.localeCompare(b.prazoEntrega));

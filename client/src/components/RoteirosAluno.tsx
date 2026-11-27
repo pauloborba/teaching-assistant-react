@@ -7,9 +7,13 @@ interface RoteirosAlunoProps {
   onAbrir: (roteiroId: string) => void; // abre a página "Responder Roteiro"
 }
 
-// Texto do botão de cada linha, de acordo com a situação do roteiro
-const rotuloDoBotao = (situacao: SituacaoRoteiro): string =>
-  situacao === 'nao_iniciado' ? 'Responder' : situacao === 'em_andamento' ? 'Continuar' : 'Abrir';
+// Ação de cada linha, de acordo com a situação do roteiro. Roteiros respondidos ou
+// enviados não têm ação; com o prazo encerrado, abrir mostra a mensagem de prazo.
+const ROTULO_DA_ACAO: Partial<Record<SituacaoRoteiro, string>> = {
+  nao_iniciado: 'Responder',
+  em_andamento: 'Continuar',
+  prazo_encerrado: 'Abrir',
+};
 
 // Ordem em que as situações aparecem na tabela (menor número aparece primeiro)
 const ORDEM_SITUACAO: Record<SituacaoRoteiro, number> = {
@@ -33,14 +37,14 @@ const ordenarPorSituacao = (a: RoteiroDoAluno, b: RoteiroDoAluno): number =>
   a.prazoEntrega.localeCompare(b.prazoEntrega);
 
 const RoteirosAluno: React.FC<RoteirosAlunoProps> = ({ roteiros, loading, onAbrir }) => {
-  const disponiveis = roteiros
+  const roteirosVisiveis = roteiros
     .filter(r => r.situacao !== 'ainda_nao_aberto')
     .sort(ordenarPorSituacao);
 
   if (loading) {
     return (
       <div className="roteiros-list">
-        <h2>Roteiros</h2>
+        <h2>Meus Roteiros</h2>
         <div className="loading">Carregando roteiros...</div>
       </div>
     );
@@ -48,11 +52,11 @@ const RoteirosAluno: React.FC<RoteirosAlunoProps> = ({ roteiros, loading, onAbri
 
   return (
     <div className="roteiros-list" data-testid="roteiros-aluno">
-      <h2>Roteiros ({disponiveis.length})</h2>
+      <h2>Meus Roteiros ({roteirosVisiveis.length})</h2>
 
-      {disponiveis.length === 0 ? (
+      {roteirosVisiveis.length === 0 ? (
         <div className="no-roteiros">
-          Nenhum roteiro disponível para responder no momento.
+          Nenhum roteiro para exibir no momento.
         </div>
       ) : (
         <div className="table-container">
@@ -68,7 +72,7 @@ const RoteirosAluno: React.FC<RoteirosAlunoProps> = ({ roteiros, loading, onAbri
               </tr>
             </thead>
             <tbody>
-              {disponiveis.map(roteiro => (
+              {roteirosVisiveis.map(roteiro => (
                 <tr key={roteiro.id} data-testid={`roteiro-row-${roteiro.id}`}>
                   <td>
                     <div className="roteiro-titulo">{roteiro.titulo}</div>
@@ -78,21 +82,32 @@ const RoteirosAluno: React.FC<RoteirosAlunoProps> = ({ roteiros, loading, onAbri
                   </td>
                   <td>{roteiro.turma}</td>
                   <td className="roteiro-nowrap">{roteiro.questoesRespondidas}/{roteiro.totalQuestoes} questões</td>
-                  <td className="roteiro-nowrap">{formatarData(roteiro.prazoEntrega)}</td>
+                  <td className="roteiro-nowrap">
+                    {formatarData(roteiro.prazoEntrega)}
+                    {roteiro.dataEnvio && (
+                      <div className="roteiro-descricao" data-testid={`roteiro-envio-${roteiro.id}`}>
+                        Enviado em {formatarData(roteiro.dataEnvio)}
+                      </div>
+                    )}
+                  </td>
                   <td>
                     <span className={`situacao-badge situacao-${roteiro.situacao}`}>
                       {SITUACAO_LABEL[roteiro.situacao]}
                     </span>
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      className="abrir-roteiro-btn"
-                      onClick={() => onAbrir(roteiro.id)}
-                      data-testid={`abrir-roteiro-${roteiro.id}`}
-                    >
-                      {rotuloDoBotao(roteiro.situacao)}
-                    </button>
+                    {ROTULO_DA_ACAO[roteiro.situacao] ? (
+                      <button
+                        type="button"
+                        className={`abrir-roteiro-btn ${roteiro.situacao === 'prazo_encerrado' ? 'abrir-roteiro-btn-encerrado' : ''}`}
+                        onClick={() => onAbrir(roteiro.id)}
+                        data-testid={`abrir-roteiro-${roteiro.id}`}
+                      >
+                        {ROTULO_DA_ACAO[roteiro.situacao]}
+                      </button>
+                    ) : (
+                      <span className="roteiro-sem-acao">—</span>
+                    )}
                   </td>
                 </tr>
               ))}
