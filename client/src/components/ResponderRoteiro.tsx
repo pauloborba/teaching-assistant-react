@@ -19,9 +19,14 @@ const formatarData = (iso: string): string => {
   return `${data.toLocaleDateString('pt-BR')} ${data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 };
 
-// Segundos no formato mm:ss
-const formatarTempo = (segundos: number): string =>
-  `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(segundos % 60).padStart(2, '0')}`;
+type EstadoQuestao = 'atual' | 'respondida' | 'vista' | 'nao_vista';
+
+const ESTADO_LABEL: Record<EstadoQuestao, string> = {
+  atual: 'Questão atual',
+  respondida: 'Respondida',
+  vista: 'Vista e não respondida',
+  nao_vista: 'Ainda não vista',
+};
 
 // Página "Responder Roteiro": abre na próxima questão pendente do aluno
 const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVoltar }) => {
@@ -32,7 +37,6 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
     Math.max(0, questoes.findIndex(q => q.id === dados.proximaQuestaoId))
   );
   const [valor, setValor] = useState<string>('');
-  const [segundos, setSegundos] = useState<number>(0);
   const [enviando, setEnviando] = useState<boolean>(false);
   const [erro, setErro] = useState<string>('');
 
@@ -40,53 +44,59 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
   const inicioRef = useRef<number>(Date.now());
 
   const questao = questoes[indiceAtual];
-  const respostaAtual = progresso.respostas.find(r => r.questaoId === questao?.id);
 
-  // Ao trocar de questão: reinicia o cronômetro e carrega a resposta já dada, se houver
+  // Ao trocar de questão: reinicia a contagem do tempo (não exibida ao aluno)
+  // e carrega a resposta já dada, se houver
   useEffect(() => {
     inicioRef.current = Date.now();
-    setSegundos(0);
     setErro('');
     setValor(progresso.respostas.find(r => r.questaoId === questoes[indiceAtual]?.id)?.valor ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [indiceAtual]);
 
-  // Atualiza o tempo exibido a cada segundo
-  useEffect(() => {
-    const intervalo = setInterval(() => {
-      setSegundos(Math.floor((Date.now() - inicioRef.current) / 1000));
-    }, 1000);
-    return () => clearInterval(intervalo);
-  }, []);
+  // Estado de cada questão no mini gráfico
+  const estadoDa = (indice: number): EstadoQuestao => {
+    if (indice === indiceAtual) return 'atual';
+    const resposta = progresso.respostas.find(r => r.questaoId === questoes[indice].id);
+    if (!resposta) return 'nao_vista';
+    return resposta.status === 'respondida' ? 'respondida' : 'vista';
+  };
 
-  const handleEnviarResposta = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!questao) return;
-    if (!valor.trim()) {
-      setErro('Escreva a resposta antes de enviar.');
-      return;
-    }
-
+  // Antes de sair da questão atual, grava o tempo gasto nela e o rascunho da resposta:
+  // o que estiver escrito no campo passa a ser a resposta, mesmo sem clicar em "Enviar resposta".
+  // Com o campo vazio, só o tempo é gravado (a resposta anterior, se houver, é mantida).
+  // Devolve false se não foi possível gravar (ex.: prazo encerrado).
+  const gravarQuestaoAtual = async (): Promise<boolean> => {
+    if (!questao) return true;
     const tempo = Math.round((Date.now() - inicioRef.current) / 1000);
+    const rascunho = questao.tipo === 'texto' && valor.trim() ? valor : undefined;
     try {
       setEnviando(true);
       setErro('');
-      const resultado = await RoteiroAlunoService.salvarQuestao(cpf, roteiro.id, questao.id, tempo, valor);
+      const resultado = await RoteiroAlunoService.salvarQuestao(cpf, roteiro.id, questao.id, tempo, rascunho);
       setProgresso(resultado.progresso);
-
-      // Avança para a próxima questão pendente
-      const proximoIndice = questoes.findIndex(q => q.id === resultado.proximaQuestaoId);
-      if (proximoIndice >= 0 && proximoIndice !== indiceAtual) {
-        setIndiceAtual(proximoIndice);
-      } else {
-        inicioRef.current = Date.now(); // permanece na questão: o tempo volta a contar do zero
-        setSegundos(0);
-      }
+      return true;
     } catch (err) {
       setErro((err as Error).message);
+      return false;
     } finally {
       setEnviando(false);
     }
+  };
+
+  // Vai para outra questão (botões anterior/próxima ou mini gráfico)
+  const irPara = async (novoIndice: number) => {
+    if (enviando || novoIndice === indiceAtual || novoIndice < 0 || novoIndice >= questoes.length) return;
+    if (await gravarQuestaoAtual()) {
+      setIndiceAtual(novoIndice);
+    }
+  };
+
+  // Volta para "Meus Roteiros" gravando antes a questão atual (tempo e rascunho)
+  const handleVoltar = async () => {
+    if (enviando) return;
+    await gravarQuestaoAtual();
+    onVoltar();
   };
 
   return (
@@ -98,21 +108,51 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
             {roteiro.turma} · Prazo: {formatarData(roteiro.prazoEntrega)}
           </p>
         </div>
-        <button type="button" onClick={onVoltar} data-testid="voltar-meus-roteiros">
+        <button type="button" onClick={handleVoltar} disabled={enviando} data-testid="voltar-meus-roteiros">
           Voltar para Meus Roteiros
         </button>
       </div>
 
+      {questoes.length > 0 && (
+        <div className="mini-grafico" data-testid="mini-grafico">
+          <div className="mini-grafico-itens">
+            {questoes.map((q, indice) => {
+              const estado = estadoDa(indice);
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  className={`mini-grafico-item mini-grafico-${estado}`}
+                  onClick={() => irPara(indice)}
+                  disabled={enviando}
+                  title={`Questão ${indice + 1}: ${ESTADO_LABEL[estado]}`}
+                  aria-label={`Questão ${indice + 1}: ${ESTADO_LABEL[estado]}`}
+                  data-testid={`mini-grafico-questao-${indice + 1}`}
+                  data-estado={estado}
+                >
+                  {indice + 1}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mini-grafico-legenda">
+            {(Object.keys(ESTADO_LABEL) as EstadoQuestao[]).map(estado => (
+              <span key={estado} className="mini-grafico-legenda-item">
+                <span className={`mini-grafico-amostra mini-grafico-${estado}`} />
+                {ESTADO_LABEL[estado]}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {!questao ? (
         <div className="no-roteiros">Este roteiro não tem questões.</div>
       ) : (
-        <form className="questao-atual" onSubmit={handleEnviarResposta} data-testid="questao-atual">
+        <div className="questao-atual" data-testid="questao-atual">
           <div className="questao-atual-topo">
             <span className="questao-numero" data-testid="questao-numero">
               Questão {indiceAtual + 1} de {questoes.length}
-            </span>
-            <span className="questao-tempo" data-testid="questao-tempo">
-              Tempo nesta questão: {formatarTempo(segundos)}
             </span>
             <span className="questao-tipo">{TIPO_LABEL[questao.tipo]}</span>
           </div>
@@ -143,24 +183,32 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
             </div>
           )}
 
-          {respostaAtual?.status === 'respondida' && (
-            <p className="questao-ja-respondida">Você já respondeu esta questão. Enviar de novo substitui a resposta.</p>
-          )}
-
           {erro && (
             <div className="error-message" data-testid="responder-erro">
               {erro}
             </div>
           )}
 
-          {questao.tipo === 'texto' && (
-            <div className="form-buttons">
-              <button type="submit" disabled={enviando} data-testid="enviar-resposta">
-                {enviando ? 'Enviando...' : 'Enviar resposta'}
-              </button>
-            </div>
-          )}
-        </form>
+          <div className="questao-navegacao">
+            <button
+              type="button"
+              onClick={() => irPara(indiceAtual - 1)}
+              disabled={enviando || indiceAtual === 0}
+              data-testid="questao-anterior"
+            >
+              Anterior
+            </button>
+
+            <button
+              type="button"
+              onClick={() => irPara(indiceAtual + 1)}
+              disabled={enviando || indiceAtual === questoes.length - 1}
+              data-testid="questao-proxima"
+            >
+              Próxima
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

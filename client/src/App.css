@@ -1472,12 +1472,6 @@ tbody tr:last-child td {
   color: #4a5568;
 }
 
-.questao-tempo {
-  color: #718096;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
 .questao-resposta {
   margin-top: 1.5rem;
 }
@@ -1499,10 +1493,88 @@ tbody tr:last-child td {
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
-.questao-ja-respondida {
-  color: #059669;
+/* Navegação entre questões */
+.questao-navegacao {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+/* Mini gráfico de progresso das questões */
+.mini-grafico {
+  background: white;
+  padding: 1rem 1.5rem;
+  border-radius: 12px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e2e8f0;
+}
+
+.mini-grafico-itens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.mini-grafico .mini-grafico-item {
+  min-width: 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 8px;
+  font-weight: 600;
   font-size: 0.9rem;
-  margin-bottom: 1rem;
+}
+
+.mini-grafico-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  color: #718096;
+}
+
+.mini-grafico-legenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.mini-grafico-amostra {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.mini-grafico .mini-grafico-atual,
+.mini-grafico-amostra.mini-grafico-atual {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: 2px solid #4c51bf;
+}
+
+.mini-grafico .mini-grafico-respondida,
+.mini-grafico-amostra.mini-grafico-respondida {
+  background-color: #10b981;
+  color: white;
+  border: 2px solid #059669;
+}
+
+.mini-grafico .mini-grafico-vista,
+.mini-grafico-amostra.mini-grafico-vista {
+  background-color: #fef3c7;
+  color: #92400e;
+  border: 2px solid #f59e0b;
+}
+
+.mini-grafico .mini-grafico-nao_vista,
+.mini-grafico-amostra.mini-grafico-nao_vista {
+  background-color: #f8fafc;
+  color: #a0aec0;
+  border: 2px solid #e2e8f0;
 }
 
 @media (max-width: 768px) {
