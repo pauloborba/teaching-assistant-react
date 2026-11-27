@@ -6,6 +6,7 @@ interface ResponderRoteiroProps {
   cpf: string;
   dados: RoteiroParaResponder;
   onVoltar: () => void; // volta para "Meus Roteiros"
+  onConcluido: () => void; // roteiro enviado com sucesso
 }
 
 const TIPO_LABEL: Record<TipoQuestao, string> = {
@@ -29,7 +30,7 @@ const ESTADO_LABEL: Record<EstadoQuestao, string> = {
 };
 
 // Página "Responder Roteiro": abre na próxima questão pendente do aluno
-const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVoltar }) => {
+const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVoltar, onConcluido }) => {
   const { roteiro, questoes } = dados;
 
   const [progresso, setProgresso] = useState(dados.progresso);
@@ -89,6 +90,29 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
     if (enviando || novoIndice === indiceAtual || novoIndice < 0 || novoIndice >= questoes.length) return;
     if (await gravarQuestaoAtual()) {
       setIndiceAtual(novoIndice);
+    }
+  };
+
+  // "Confirmar envio" só fica habilitado na última questão pendente: todas as outras
+  // já respondidas e a atual com resposta (gravada ou ainda no campo)
+  const estaRespondida = (questaoId: string) =>
+    progresso.respostas.some(r => r.questaoId === questaoId && r.status === 'respondida');
+  const outrasRespondidas = !!questao && questoes.every(q => q.id === questao.id || estaRespondida(q.id));
+  const atualTemResposta =
+    !!questao && ((questao.tipo === 'texto' && valor.trim().length > 0) || estaRespondida(questao.id));
+  const podeConfirmarEnvio = outrasRespondidas && atualTemResposta;
+
+  // Grava a questão atual e conclui o roteiro
+  const handleConfirmarEnvio = async () => {
+    if (enviando || !podeConfirmarEnvio) return;
+    if (!(await gravarQuestaoAtual())) return;
+    try {
+      setEnviando(true);
+      await RoteiroAlunoService.enviarRoteiro(cpf, roteiro.id);
+      onConcluido();
+    } catch (err) {
+      setErro((err as Error).message);
+      setEnviando(false);
     }
   };
 
@@ -197,6 +221,17 @@ const ResponderRoteiro: React.FC<ResponderRoteiroProps> = ({ cpf, dados, onVolta
               data-testid="questao-anterior"
             >
               Anterior
+            </button>
+
+            <button
+              type="button"
+              className="confirmar-envio-btn"
+              onClick={handleConfirmarEnvio}
+              disabled={enviando || !podeConfirmarEnvio}
+              title={podeConfirmarEnvio ? 'Enviar o roteiro' : 'Disponível na última questão pendente, depois de respondê-la'}
+              data-testid="confirmar-envio"
+            >
+              Confirmar envio
             </button>
 
             <button

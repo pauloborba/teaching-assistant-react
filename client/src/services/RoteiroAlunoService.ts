@@ -69,6 +69,26 @@ class RoteiroAlunoService {
       throw error;
     }
   }
+
+  // Envia (conclui) o roteiro depois que todas as questões foram respondidas
+  static async enviarRoteiro(cpf: string, roteiroId: string): Promise<RoteiroParaResponder['progresso']> {
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/students/${encodeURIComponent(cpf)}/roteiros/${encodeURIComponent(roteiroId)}/enviar`,
+        { method: 'POST' }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to send roteiro');
+      }
+
+      return response.json();
+    } catch (error) {
+      console.error('Error sending roteiro:', error);
+      throw error;
+    }
+  }
 }
 
 export default RoteiroAlunoService;

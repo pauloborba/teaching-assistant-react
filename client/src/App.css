@@ -1493,6 +1493,26 @@ tbody tr:last-child td {
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
+/* Mensagem de sucesso (mesmo formato da .error-message) */
+.success-message {
+  background-color: #f0fff4;
+  color: #276749;
+  border: 1px solid #9ae6b4;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.questao-navegacao .confirmar-envio-btn {
+  background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+  color: white;
+}
+
+.questao-navegacao .confirmar-envio-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(72, 187, 120, 0.3);
+}
+
 /* Navegação entre questões */
 .questao-navegacao {
   display: flex;

@@ -8,6 +8,7 @@ export const MENSAGEM_PRAZO_ENCERRADO = 'O prazo para responder este roteiro já
 export const MENSAGEM_ROTEIRO_JA_RESPONDIDO = 'Este roteiro já foi respondido.';
 export const MENSAGEM_ROTEIRO_NAO_ABERTO = 'Este roteiro ainda não está aberto para respostas.';
 export const MENSAGEM_QUESTAO_FORA_DO_ROTEIRO = 'A questão não pertence a este roteiro.';
+export const MENSAGEM_QUESTOES_PENDENTES = 'Responda todas as questões antes de enviar o roteiro.';
 
 export class RoteiroAluno {
   private readonly roteiroId: string;
@@ -113,6 +114,29 @@ export class RoteiroAluno {
       this.respostas.push(nova);
     }
     return nova;
+  }
+
+  // Conclui o roteiro: exige todas as questões respondidas e o prazo ainda aberto.
+  // Marca como respondido e registra a data e a hora do envio.
+  concluir(roteiro: Roteiro, agora: Date): void {
+    if (roteiro.getId() !== this.roteiroId) {
+      throw new Error('Roteiro não corresponde a este progresso');
+    }
+    if (this.status === 'respondido') {
+      throw new Error(MENSAGEM_ROTEIRO_JA_RESPONDIDO);
+    }
+    if (this.status === 'enviado' || roteiro.prazoEncerrado(agora)) {
+      throw new Error(MENSAGEM_PRAZO_ENCERRADO);
+    }
+    if (roteiro.aindaNaoAbriu(agora)) {
+      throw new Error(MENSAGEM_ROTEIRO_NAO_ABERTO);
+    }
+    if (this.proximaQuestao(roteiro) !== undefined) {
+      throw new Error(MENSAGEM_QUESTOES_PENDENTES);
+    }
+
+    this.status = 'respondido';
+    this.dataEnvio = agora;
   }
 
   // Primeira questão, na ordem do roteiro, que ainda não foi respondida

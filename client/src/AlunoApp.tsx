@@ -28,6 +28,7 @@ const AlunoApp: React.FC = () => {
   const [error, setError] = useState<string>('');
   const [activeTab, setActiveTab] = useState<AlunoTabType>('roteiros');
   const [roteiroAberto, setRoteiroAberto] = useState<RoteiroParaResponder | null>(null);
+  const [sucesso, setSucesso] = useState<string>('');
 
   const loadRoteiros = useCallback(async (cpf: string) => {
     try {
@@ -54,12 +55,20 @@ const AlunoApp: React.FC = () => {
     if (!aluno) return;
     try {
       setError('');
+      setSucesso('');
       const dados = await RoteiroAlunoService.abrirRoteiro(aluno.cpf, roteiroId);
       setRoteiroAberto(dados);
     } catch (err) {
       setError((err as Error).message);
       loadRoteiros(aluno.cpf); // a situação pode ter mudado (ex.: envio automático no prazo)
     }
+  };
+
+  // Roteiro enviado: volta para "Meus Roteiros" com a mensagem de sucesso
+  const handleRoteiroConcluido = () => {
+    setRoteiroAberto(null);
+    setSucesso('Roteiro respondido com sucesso!');
+    if (aluno) loadRoteiros(aluno.cpf);
   };
 
   const handleVoltarParaRoteiros = () => {
@@ -85,6 +94,7 @@ const AlunoApp: React.FC = () => {
     setAluno(null);
     setRoteiros([]);
     setRoteiroAberto(null);
+    setSucesso('');
     setError('');
   };
 
@@ -117,9 +127,20 @@ const AlunoApp: React.FC = () => {
             )}
 
             {roteiroAberto ? (
-              <ResponderRoteiro cpf={aluno.cpf} dados={roteiroAberto} onVoltar={handleVoltarParaRoteiros} />
+              <ResponderRoteiro
+                cpf={aluno.cpf}
+                dados={roteiroAberto}
+                onVoltar={handleVoltarParaRoteiros}
+                onConcluido={handleRoteiroConcluido}
+              />
             ) : (
             <>
+            {sucesso && (
+              <div className="success-message" data-testid="aluno-sucesso">
+                {sucesso}
+              </div>
+            )}
+
             {/* Tab Navigation */}
             <div className="tab-navigation">
               <button

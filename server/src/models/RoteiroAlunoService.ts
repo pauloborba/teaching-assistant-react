@@ -118,6 +118,22 @@ export class RoteiroAlunoService {
     };
   }
 
+  // Envia (conclui) o roteiro do aluno depois que todas as questões foram respondidas
+  enviarRoteiro(roteiroId: string, cpf: string, agora: Date): ReturnType<RoteiroAluno['toJSON']> {
+    const roteiro = this.roteiros.findById(roteiroId);
+    if (!roteiro) {
+      throw new Error(MENSAGEM_ROTEIRO_NAO_ENCONTRADO);
+    }
+
+    const progresso = this.roteirosAlunos.findBy(roteiroId, cpf);
+    if (!progresso) {
+      throw new Error(MENSAGEM_ROTEIRO_NAO_INICIADO);
+    }
+
+    progresso.concluir(roteiro, agora);
+    return progresso.toJSON();
+  }
+
   // Abre o roteiro para o aluno responder ou retoma de onde ele parou.
   // Na primeira vez cria o RoteiroAluno; nas seguintes, reaproveita o progresso gravado.
   abrirOuRetomar(roteiroId: string, cpf: string, agora: Date): ResultadoAbertura {
