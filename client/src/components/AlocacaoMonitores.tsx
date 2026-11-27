@@ -6,6 +6,7 @@ import {
   TipoAlocacaoAutomatica,
 } from '../types/Alocacao';
 import AlocacaoService from '../services/AlocacaoService';
+import './AlocacaoMonitores.css';
 
 interface AlocacaoMonitoresProps {
   classes: Class[];
@@ -161,12 +162,13 @@ const AlocacaoMonitores: React.FC<AlocacaoMonitoresProps> = ({ classes, onError 
     <div className="alocacao-container" data-testid="alocacao-section">
       <h2>Alocação de Alunos a Monitores</h2>
 
-      {/* Seleção de Turma */}
-      <div className="form-group" style={{ marginBottom: '1rem' }}>
-        <label htmlFor="alocacao-class-select"><strong>Turma:</strong> </label>
+      {/* Seleção de turma (mesmo padrão do filtro de turma da aba Students) */}
+      <div className="class-selection">
+        <label htmlFor="alocacao-class-select">Turma:</label>
         <select
           id="alocacao-class-select"
           data-testid="alocacao-class-select"
+          className="class-selector"
           value={selectedClassId}
           onChange={(e) => {
             setSelectedClassId(e.target.value);
@@ -185,78 +187,72 @@ const AlocacaoMonitores: React.FC<AlocacaoMonitoresProps> = ({ classes, onError 
         </select>
       </div>
 
-      {/* Mensagem de Feedback (Sucesso / Erro de Regra de Negócio) */}
+      {/* Feedback: erro usa a faixa do App (error-message); sucesso usa success-message */}
       {feedback && (
         <div
+          className={feedback.tipo === 'erro' ? 'error-message' : 'success-message'}
           data-testid="alocacao-feedback"
-          style={{
-            padding: '10px 14px',
-            marginBottom: '1rem',
-            borderRadius: '4px',
-            backgroundColor: feedback.tipo === 'erro' ? '#f8d7da' : '#d4edda',
-            color: feedback.tipo === 'erro' ? '#721c24' : '#155724',
-            border: `1px solid ${feedback.tipo === 'erro' ? '#f5c6cb' : '#c3e6cb'}`,
-          }}
         >
           {feedback.texto}
         </div>
       )}
 
-      {/* Seção 1: Consulta de Monitores */}
-      <section style={{ marginBottom: '1.5rem', padding: '1rem', border: '1px solid #ddd', borderRadius: '6px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3>Monitores da Disciplina</h3>
+      {/* Consulta de monitores */}
+      <div className="students-list alocacao-section">
+        <h2>Monitores da Disciplina</h2>
+        <div className="alocacao-toolbar">
           <label>
             <input
               type="checkbox"
               data-testid="filtro-monitores-disponiveis"
               checked={apenasDisponiveis}
               onChange={(e) => setApenasDisponiveis(e.target.checked)}
-            />{' '}
+            />
             Mostrar apenas disponíveis
           </label>
         </div>
-
-        <table className="students-table" data-testid="monitores-table" style={{ width: '100%', marginTop: '0.5rem' }}>
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>E-mail</th>
-              <th>Status</th>
-              <th>Alunos Alocados na Turma</th>
-            </tr>
-          </thead>
-          <tbody>
-            {monitores.map((m) => (
-              <tr key={m.id} data-testid={`monitor-row-${m.name}`}>
-                <td data-testid="monitor-name">{m.name}</td>
-                <td>{m.email}</td>
-                <td data-testid="monitor-status">{m.status}</td>
-                <td data-testid="monitor-count">{contarAlunosPorMonitor(m.id)}</td>
+        <div className="table-container">
+          <table data-testid="monitores-table">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>E-mail</th>
+                <th>Status</th>
+                <th>Alunos Alocados na Turma</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+            </thead>
+            <tbody>
+              {monitores.map((m) => (
+                <tr key={m.id} data-testid={`monitor-row-${m.name}`}>
+                  <td data-testid="monitor-name">{m.name}</td>
+                  <td>{m.email}</td>
+                  <td data-testid="monitor-status">{m.status}</td>
+                  <td data-testid="monitor-count">{contarAlunosPorMonitor(m.id)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
-      {/* Seção 2: Ações de Alocação (Manual e Automática) */}
+      {/* Alocação manual e automática: mesmos cartões e botões do formulário de alunos */}
       {selectedClassId && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
-          {/* Alocação Manual */}
+        <div className="alocacao-grid">
           <form
             onSubmit={handleAlocarManual}
+            className="student-form"
             data-testid="form-alocacao-manual"
-            style={{ padding: '1rem', border: '1px solid #ddd', borderRadius: '6px' }}
           >
-            <h3>Alocação Manual</h3>
-            <div style={{ marginBottom: '0.75rem' }}>
-              <label htmlFor="select-aluno-manual">Aluno: </label>
+            <h2>Alocação Manual</h2>
+
+            <div className="form-group">
+              <label htmlFor="select-aluno-manual">Aluno:</label>
               <select
                 id="select-aluno-manual"
                 data-testid="select-aluno-manual"
+                className="class-selector"
                 value={selectedStudentCPF}
                 onChange={(e) => setSelectedStudentCPF(e.target.value)}
-                style={{ width: '100%', padding: '6px' }}
               >
                 <option value="">Selecione um aluno</option>
                 {alunosStatus.map((item) => {
@@ -270,14 +266,14 @@ const AlocacaoMonitores: React.FC<AlocacaoMonitoresProps> = ({ classes, onError 
               </select>
             </div>
 
-            <div style={{ marginBottom: '0.75rem' }}>
-              <label htmlFor="select-monitor-manual">Monitor: </label>
+            <div className="form-group">
+              <label htmlFor="select-monitor-manual">Monitor:</label>
               <select
                 id="select-monitor-manual"
                 data-testid="select-monitor-manual"
+                className="class-selector"
                 value={selectedMonitorId}
                 onChange={(e) => setSelectedMonitorId(e.target.value)}
-                style={{ width: '100%', padding: '6px' }}
               >
                 <option value="">Selecione um monitor</option>
                 {monitores.map((m) => (
@@ -288,136 +284,157 @@ const AlocacaoMonitores: React.FC<AlocacaoMonitoresProps> = ({ classes, onError 
               </select>
             </div>
 
-            <button type="submit" data-testid="btn-alocar-manual" disabled={!selectedStudentCPF || !selectedMonitorId}>
-              Alocar Manualmente
-            </button>
+            <div className="form-buttons">
+              <button
+                type="submit"
+                data-testid="btn-alocar-manual"
+                disabled={!selectedStudentCPF || !selectedMonitorId}
+              >
+                Alocar Manualmente
+              </button>
+            </div>
           </form>
 
-          {/* Alocação Automática */}
-          <div
+          <form
+            className="student-form"
             data-testid="box-alocacao-automatica"
-            style={{ padding: '1rem', border: '1px solid #ddd', borderRadius: '6px' }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAlocarAutomatico();
+            }}
           >
-            <h3>Alocação Automática</h3>
-            <div style={{ marginBottom: '0.75rem' }}>
-              <label htmlFor="select-criterio-auto">Critério de distribuição: </label>
+            <h2>Alocação Automática</h2>
+
+            <div className="form-group">
+              <label htmlFor="select-criterio-auto">Critério de distribuição:</label>
               <select
                 id="select-criterio-auto"
                 data-testid="select-criterio-auto"
+                className="class-selector"
                 value={criterioAuto}
                 onChange={(e) => setCriterioAuto(e.target.value as TipoAlocacaoAutomatica)}
-                style={{ width: '100%', padding: '6px' }}
               >
                 <option value="Alfabética">Alfabética</option>
                 <option value="Aleatória">Aleatória</option>
               </select>
             </div>
 
-            <button type="button" data-testid="btn-alocar-automatica" onClick={handleAlocarAutomatico}>
-              Executar Alocação Automática
-            </button>
-          </div>
+            <div className="form-buttons">
+              <button type="submit" data-testid="btn-alocar-automatica">
+                Executar Alocação Automática
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
-      {/* Seção 3: Quadro de Alunos e Alocações da Turma */}
+      {/* Alunos da turma e seus monitores */}
       {selectedClassId && (
-        <section style={{ padding: '1rem', border: '1px solid #ddd', borderRadius: '6px' }}>
-          <h3>Alunos Matriculados e Monitores Responsáveis</h3>
+        <div className="students-list">
+          <h2>Alunos Matriculados e Monitores Responsáveis ({alunosStatus.length})</h2>
           {loading ? (
-            <p>Carregando alocações...</p>
+            <div className="loading">Carregando alocações...</div>
           ) : alunosStatus.length === 0 ? (
-            <p>Nenhum aluno matriculado nesta turma.</p>
+            <div className="no-students">Nenhum aluno matriculado nesta turma.</div>
           ) : (
-            <table className="students-table" data-testid="alocacoes-table" style={{ width: '100%' }}>
-              <thead>
-                <tr>
-                  <th>Aluno</th>
-                  <th>CPF</th>
-                  <th>Status</th>
-                  <th>Monitor Responsável</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {alunosStatus.map((item) => {
-                  const { cpf, name } = getAlunoInfo(item);
-                  return (
-                    <tr key={cpf} data-testid={`alocacao-row-${name}`}>
-                      <td data-testid="alocacao-aluno-nome">{name}</td>
-                      <td>{cpf}</td>
-                      <td data-testid="alocacao-status">{item.status}</td>
-                      <td data-testid="alocacao-monitor-nome">
-                        {item.monitor ? item.monitor.name : '-'}
-                      </td>
-                      <td>
-                        {item.status === 'Alocado' && (
-                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                            {transferindoCPF === cpf ? (
-                              <>
-                                <select
-                                  data-testid={`select-transferir-${name}`}
-                                  value={novoMonitorId}
-                                  onChange={(e) => setNovoMonitorId(e.target.value)}
-                                >
-                                  <option value="">Novo monitor...</option>
-                                  {monitores
-                                    .filter((m) => m.id !== item.monitor?.id)
-                                    .map((m) => (
-                                      <option key={m.id} value={m.id}>
-                                        {m.name} ({m.status})
-                                      </option>
-                                    ))}
-                                </select>
-                                <button
-                                  type="button"
-                                  data-testid={`btn-confirmar-transferencia-${name}`}
-                                  onClick={() => handleConfirmarTransferencia(cpf)}
-                                  disabled={!novoMonitorId}
-                                >
-                                  Confirmar
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setTransferindoCPF(null);
-                                    setNovoMonitorId('');
-                                  }}
-                                >
-                                  Cancelar
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  type="button"
-                                  data-testid={`btn-transferir-${name}`}
-                                  onClick={() => {
-                                    setTransferindoCPF(cpf);
-                                    setNovoMonitorId('');
-                                  }}
-                                >
-                                  Transferir
-                                </button>
-                                <button
-                                  type="button"
-                                  data-testid={`btn-remover-alocacao-${name}`}
-                                  onClick={() => handleRemover(cpf)}
-                                >
-                                  Remover
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="table-container">
+              <table data-testid="alocacoes-table">
+                <thead>
+                  <tr>
+                    <th>Aluno</th>
+                    <th>CPF</th>
+                    <th>Status</th>
+                    <th>Monitor Responsável</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {alunosStatus.map((item) => {
+                    const { cpf, name } = getAlunoInfo(item);
+                    return (
+                      <tr key={cpf} data-testid={`alocacao-row-${name}`}>
+                        <td data-testid="alocacao-aluno-nome">{name}</td>
+                        <td>{cpf}</td>
+                        <td data-testid="alocacao-status">{item.status}</td>
+                        <td data-testid="alocacao-monitor-nome">
+                          {item.monitor ? item.monitor.name : '-'}
+                        </td>
+                        <td>
+                          {item.status === 'Alocado' && (
+                            <div className="alocacao-actions">
+                              {transferindoCPF === cpf ? (
+                                <>
+                                  <select
+                                    className="class-selector"
+                                    data-testid={`select-transferir-${name}`}
+                                    value={novoMonitorId}
+                                    onChange={(e) => setNovoMonitorId(e.target.value)}
+                                  >
+                                    <option value="">Novo monitor...</option>
+                                    {monitores
+                                      .filter((m) => m.id !== item.monitor?.id)
+                                      .map((m) => (
+                                        <option key={m.id} value={m.id}>
+                                          {m.name} ({m.status})
+                                        </option>
+                                      ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    className="edit-btn"
+                                    data-testid={`btn-confirmar-transferencia-${name}`}
+                                    onClick={() => handleConfirmarTransferencia(cpf)}
+                                    disabled={!novoMonitorId}
+                                  >
+                                    Confirmar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="cancel-btn"
+                                    onClick={() => {
+                                      setTransferindoCPF(null);
+                                      setNovoMonitorId('');
+                                    }}
+                                  >
+                                    Cancelar
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="edit-btn"
+                                    data-testid={`btn-transferir-${name}`}
+                                    onClick={() => {
+                                      setTransferindoCPF(cpf);
+                                      setNovoMonitorId('');
+                                    }}
+                                    title="Transferir aluno para outro monitor"
+                                  >
+                                    Transferir
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="delete-btn"
+                                    data-testid={`btn-remover-alocacao-${name}`}
+                                    onClick={() => handleRemover(cpf)}
+                                    title="Remover alocação"
+                                  >
+                                    Remover
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
-        </section>
+        </div>
       )}
     </div>
   );
