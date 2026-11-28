@@ -19,11 +19,6 @@
       "name": "Joana Refatoração",
       "cpf": "55555555555",
       "email": "jr@gmail.com"
-    },
-    {
-      "name": "Roberto",
-      "cpf": "12345678900",
-      "email": "roberto@example.com"
     }
   ],
   "classes": [
@@ -74,10 +69,7 @@
               "goal": "Refactoring",
               "grade": "MA"
             }
-          ],
-          "averageBeforeFinalExam": null,
-          "averageAfterFinalExam": null,
-          "failedByAbsence": false
+          ]
         },
         {
           "studentCPF": "55555555555",
@@ -106,10 +98,7 @@
               "goal": "Tests",
               "grade": "MPA"
             }
-          ],
-          "averageBeforeFinalExam": null,
-          "averageAfterFinalExam": null,
-          "failedByAbsence": false
+          ]
         },
         {
           "studentCPF": "22222222222",
@@ -126,10 +115,7 @@
               "goal": "Project Management",
               "grade": "MPA"
             }
-          ],
-          "averageBeforeFinalExam": null,
-          "averageAfterFinalExam": null,
-          "failedByAbsence": false
+          ]
         }
       ]
     },
@@ -180,10 +166,7 @@
               "goal": "Tests",
               "grade": "MA"
             }
-          ],
-          "averageBeforeFinalExam": null,
-          "averageAfterFinalExam": null,
-          "failedByAbsence": false
+          ]
         },
         {
           "studentCPF": "33333333333",
@@ -212,51 +195,7 @@
               "goal": "Refactoring",
               "grade": "MA"
             }
-          ],
-          "averageBeforeFinalExam": null,
-          "averageAfterFinalExam": null,
-          "failedByAbsence": false
-        }
-      ]
-    },
-    {
-      "topic": "ESS",
-      "semester": 1,
-      "year": 2026,
-      "averageCalculationSpecification": {
-        "gradeWeights": {
-          "MA": 10,
-          "MPA": 7,
-          "MANA": 0
-        },
-        "goalWeights": {
-          "Requirements": 1,
-          "Configuration Management": 1,
-          "Project Management": 1,
-          "Design": 1,
-          "Tests": 1,
-          "Refactoring": 1
-        },
-        "model": "simple",
-        "minimumAverageToPass": 7,
-        "minimumAverageForFinalExam": 3
-      },
-      "enrollments": [
-        {
-          "studentCPF": "12345678900",
-          "evaluations": [
-            {
-              "goal": "Requirements",
-              "grade": 8.5
-            },
-            {
-              "goal": "Design",
-              "grade": 9
-            }
-          ],
-          "averageBeforeFinalExam": null,
-          "averageAfterFinalExam": null,
-          "failedByAbsence": false
+          ]
         }
       ]
     }
