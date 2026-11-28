@@ -1,25 +1,68 @@
-import { Router } from 'express';
+import { RequestHandler, Router } from 'express';
+import multer from 'multer';
+import { Classes } from '../models/Classes';
+import { importGrades } from '../models/GradeImport';
+import { HttpError, badRequest, notFound } from './HttpError';
+
+/** Largest spreadsheet accepted, in bytes. */
+export const MAX_SPREADSHEET_BYTES = 1024 * 1024;
+
+/** Name of the multipart field that carries the spreadsheet. */
+export const SPREADSHEET_FIELD = 'file';
 
 /**
  * Routes for importing grades from a spreadsheet. Mounted at /api/classes.
  *
- * POST /api/classes/gradeImport/:classId is meant to serve two flows (a
- * single endpoint was preferred over two):
- * [Client] uploads the spreadsheet → [Server] reads only the header and
- *          returns the spreadsheet columns and the goals of 'classId';
- * [Client] maps spreadsheet columns to goals → [Server] parses the whole
- *          file (streaming).
+ * POST /api/classes/gradeImport/:classId receives a .csv file (multipart/form-data,
+ * field "file") and fills the grades of the class with it; see importGrades
+ * for the format. The file is kept in memory and limited to 1 MB, so no
+ * client can fill the server's disk.
  *
- * The upload itself (multipart/form-data, e.g. with multer) must only be
- * accepted once the endpoint is implemented: until then, accepting files
- * would let any client fill the server's disk for nothing.
+ * @param classes the class collection to operate on
+ * @param onStateChanged called after every successful modification
  */
-export function gradeImportRoutes(): Router {
+export function gradeImportRoutes(classes: Classes, onStateChanged: () => void): Router {
   const router = Router();
 
-  router.post('/gradeImport/:classId', (req, res) => {
-    res.status(501).json({ error: 'Endpoint not implemented yet.' });
+  router.post('/gradeImport/:classId', receiveSpreadsheet(), (req, res) => {
+    const classObj = classes.findClassById(req.params.classId);
+    if (!classObj) {
+      throw notFound('Class not found');
+    }
+    if (!req.file) {
+      throw badRequest('No spreadsheet was sent');
+    }
+    const result = importGrades(classObj, req.file.buffer.toString('utf8'));
+    onStateChanged();
+    res.json(result);
   });
 
   return router;
+}
+
+/** Reads the uploaded spreadsheet into req.file, turning upload problems into HTTP errors. */
+function receiveSpreadsheet(): RequestHandler {
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_SPREADSHEET_BYTES, files: 1 },
+    fileFilter: (req, file, accept) => {
+      if (!/\.csv$/i.test(file.originalname)) {
+        accept(badRequest('The spreadsheet could not be read: the file must be a .csv'));
+        return;
+      }
+      accept(null, true);
+    }
+  }).single(SPREADSHEET_FIELD);
+
+  return (req, res, next) => {
+    upload(req, res, (error: unknown) => {
+      if (error instanceof multer.MulterError) {
+        next(error.code === 'LIMIT_FILE_SIZE'
+          ? new HttpError(413, 'The spreadsheet is too large (the limit is 1 MB)')
+          : badRequest('The spreadsheet could not be read'));
+        return;
+      }
+      next(error);
+    });
+  };
 }
