@@ -1,4 +1,4 @@
-Feature: Importar notas de uma planilha.
+Feature: Importação de notas por planilha
     As a professor
     I want to importar as notas dos alunos por meio de uma planilha .csv
     So that eu perca menos tempo preenchendo notas
@@ -9,58 +9,67 @@ And a turma "ESS - (2026/1)" está configurada com o modelo de avaliação "Num�
 And a turma "ESS - (2026/1)" possui o aluno "Roberto" com CPF "123.456.789-00" e o aluno "Carlos" com CPF "111.444.777-35"
 
 Scenario: Importação bem-sucedida de uma planilha de notas
-Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
-    | cpf            | avaliacao    | nota |
-    | 123.456.789-00 | Requirements | 8.5  |
-    | 111.444.777-35 | Requirements | 7,5  |
+Given seleciono a planilha "notas.csv" com as linhas:
+    | cpf            | Requirements | Design |
+    | 123.456.789-00 | 8.5          | 9      |
+    | 111.444.777-33 | 7,5          | 6      |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema mostra uma mensagem de confirmação de preenchimento
 And na linha do aluno "Roberto" vejo a nota "8.5" na meta "Requirements"
+And na linha do aluno "Roberto" vejo a nota "9" na meta "Design"
 And na linha do aluno "Carlos" vejo a nota "7.5" na meta "Requirements"
+And na linha do aluno "Carlos" vejo a nota "6" na meta "Design"
 
 Scenario: Importação aceita CPF sem pontuação
-Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
-    | cpf         | avaliacao | nota |
-    | 12345678900 | Design    | 9    |
+Given seleciono a planilha "notas.csv" com as linhas:
+    | cpf         | Design |
+    | 12345678900 | 9      |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema mostra uma mensagem de confirmação de preenchimento
 And na linha do aluno "Roberto" vejo a nota "9" na meta "Design"
 
-Scenario: Importação de planilha separada por ponto e/ou vírgula
-Given seleciono a planilha "notas.csv" separada por ponto e/ou vírgula com as linhas:
-    | cpf            | avaliacao | nota |
-    | 529.982.247-25 | Tests     | 7,5  |
+Scenario Outline: Importação de planilha separada por vírgula ou por ponto e vírgula
+Given seleciono a planilha "notas.csv" separada por "<separador>" com as linhas:
+    | cpf            | Tests |
+    | 123.456.789-00 | 7,5   |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema mostra uma mensagem de confirmação de preenchimento
-And na linha da aluna "Marina" vejo a nota "7.5" na meta "Tests"
+And na linha do aluno "Roberto" vejo a nota "7.5" na meta "Tests"
+
+Examples:
+    | separador |
+    | ,         |
+    | ;         |
 
 Scenario: Importação sobrescreve notas já existentes
 Given o aluno "Roberto" possui a nota "5" na meta "Requirements" da turma "ESS - (2026/1)"
-And seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
-    | cpf            | avaliacao    | nota |
-    | 123.456.789-00 | Requirements | 8    |
+And seleciono a planilha "notas.csv" com as linhas:
+    | cpf            | Requirements |
+    | 123.456.789-00 | 8            |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema mostra uma mensagem de confirmação de preenchimento
 And na linha do aluno "Roberto" vejo a nota "8" na meta "Requirements"
 
-Scenario: Importação mantém as notas das metas que não estão na planilha
+Scenario: Importação mantém as notas de metas ausentes da planilha e de células vazias
 Given o aluno "Roberto" possui a nota "6" na meta "Design" da turma "ESS - (2026/1)"
-And seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
-    | cpf            | avaliacao    | nota |
-    | 123.456.789-00 | Requirements | 8    |
+And o aluno "Roberto" possui a nota "7" na meta "Tests" da turma "ESS - (2026/1)"
+And seleciono a planilha "notas.csv" com as linhas:
+    | cpf            | Requirements | Tests |
+    | 123.456.789-00 | 8            |       |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema mostra uma mensagem de confirmação de preenchimento
 And na linha do aluno "Roberto" vejo a nota "8" na meta "Requirements"
 And na linha do aluno "Roberto" vejo a nota "6" na meta "Design"
+And na linha do aluno "Roberto" vejo a nota "7" na meta "Tests"
 
 Scenario: Tentativa de importação com CPF não matriculado na turma
-Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
-    | cpf            | avaliacao    | nota |
-    | 123.456.789-00 | Requirements | 8    |
-    | 390.533.447-05 | Requirements | 9    |
+Given seleciono a planilha "notas.csv" com as linhas:
+    | cpf            | Requirements |
+    | 123.456.789-00 | 8            |
+    | 111.222.333-44 | 9            |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema recusa a importação
-And exibe uma mensagem de erro informando que o CPF "390.533.447-05" não foi encontrado na turma
+And exibe uma mensagem de erro informando que o CPF "111.222.333-44" não foi encontrado na turma
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
 Scenario: Tentativa de upload de arquivo com formato inválido
@@ -70,50 +79,50 @@ Then o sistema recusa a importação
 And exibe uma mensagem de erro de leitura da planilha
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
-Scenario: Tentativa de importação de planilha sem uma das colunas obrigatórias
-Given seleciono a planilha "notas.csv" com as colunas "cpf" e "avaliacao" e as linhas:
-    | cpf            | avaliacao    |
-    | 123.456.789-00 | Requirements |
+Scenario: Tentativa de importação de planilha sem a coluna cpf
+Given seleciono a planilha "notas.csv" com as linhas:
+    | Requirements |
+    | 8            |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema recusa a importação
-And exibe uma mensagem de erro informando que a coluna "nota" é obrigatória
+And exibe uma mensagem de erro informando que a coluna "cpf" é obrigatória
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
 Scenario: Tentativa de importação com nota fora do intervalo permitido
-Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
-    | cpf            | avaliacao    | nota   |
-    | 123.456.789-00 | Requirements | 10,1 |
+Given seleciono a planilha "notas.csv" com as linhas:
+    | cpf            | Requirements |
+    | 123.456.789-00 | 10,1         |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema recusa a importação
 And exibe uma mensagem de erro sobre uma ou mais notas inválidas
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
 Scenario: Tentativa de importação com nota não numérica
-Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
-    | cpf            | avaliacao    | nota   |
-    | 123.456.789-00 | Requirements | abc |
+Given seleciono a planilha "notas.csv" com as linhas:
+    | cpf            | Requirements |
+    | 123.456.789-00 | abc          |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema recusa a importação
 And exibe uma mensagem de erro sobre uma ou mais notas inválidas
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
-Scenario: Tentativa de importação com avaliação inexistente
-Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
-    | cpf            | avaliacao | nota |
-    | 123.456.789-00 | Física    | 8    |
+Scenario: Tentativa de importação com meta inexistente
+Given seleciono a planilha "notas.csv" com as linhas:
+    | cpf            | Física |
+    | 123.456.789-00 | 8      |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema recusa a importação
-And exibe uma mensagem de erro informando que a avaliação "Física" não existe
+And exibe uma mensagem de erro informando que a meta "Física" não existe
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
-Scenario: Tentativa de importação com a mesma nota repetida na planilha
-Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
-    | cpf            | avaliacao    | nota |
-    | 123.456.789-00 | Requirements | 8    |
-    | 123.456.789-00 | Requirements | 9    |
+Scenario: Tentativa de importação com o mesmo aluno repetido na planilha
+Given seleciono a planilha "notas.csv" com as linhas:
+    | cpf            | Requirements |
+    | 123.456.789-00 | 8            |
+    | 123.456.789-00 | 9            |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema recusa a importação
-And exibe uma mensagem de erro informando que há notas repetidas para o mesmo aluno e a mesma avaliação
+And exibe uma mensagem de erro informando que o aluno com CPF "123.456.789-00" aparece mais de uma vez na planilha
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
 Scenario: Tentativa de importação de arquivo maior que o limite
@@ -123,9 +132,14 @@ Then o sistema recusa a importação
 And exibe uma mensagem de erro informando que a planilha é grande demais
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
-Scenario: Tentativa de importação de planilha vazia
+Scenario Outline: Tentativa de importação de planilha vazia
 Given seleciono uma planilha .csv <conteudo>
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema recusa a importação
 And exibe uma mensagem de erro informando que a planilha está vazia
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
+
+Examples:
+    | conteudo               |
+    | sem nenhum conteúdo    |
+    | apenas com o cabeçalho |
