@@ -179,6 +179,7 @@ describe('Class endpoints', () => {
     expect(response.body.error).toBe('Class not found');
     expect(fs.existsSync('tmp_data')).toBe(false);
   });
+  });
 
 describe('Enrollment endpoints', () => {
   beforeEach(async () => {
