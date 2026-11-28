@@ -39,11 +39,21 @@ Scenario: Importação mantém as notas das metas que não estão na planilha
 Given o aluno "Roberto" possui a nota "6" na meta "Design" da turma "ESS - (2026/1)"
 And seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
     | cpf            | avaliacao    | nota |
-    | 529.982.247-25 | Requirements | 8    |
+    | 123.456.789-00 | Requirements | 8    |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema mostra uma mensagem de confirmação de preenchimento
 And na linha do aluno "Roberto" vejo a nota "8" na meta "Requirements"
 And na linha do aluno "Roberto" vejo a nota "6" na meta "Design"
+
+Scenario: Tentativa de importação com CPF não matriculado na turma
+Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
+    | cpf            | avaliacao    | nota |
+    | 123.456.789-00 | Requirements | 8    |
+    | 390.533.447-05 | Requirements | 9    |
+When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
+Then o sistema recusa a importação
+And exibe uma mensagem de erro informando que o CPF "390.533.447-05" não foi encontrado na turma
+And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
 Scenario: Tentativa de importação com planilha contendo notas fora do intervalo permitido
 Given That the user is at the details of the spreadsheet page
