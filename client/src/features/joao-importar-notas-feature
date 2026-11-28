@@ -62,6 +62,15 @@ Then o sistema recusa a importação
 And exibe uma mensagem de erro de leitura da planilha
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
+Scenario: Tentativa de importação de planilha sem uma das colunas obrigatórias
+Given seleciono a planilha "notas.csv" com as colunas "cpf" e "avaliacao" e as linhas:
+    | cpf            | avaliacao    |
+    | 529.982.247-25 | Requirements |
+When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
+Then o sistema recusa a importação
+And exibe uma mensagem de erro informando que a coluna "nota" é obrigatória
+And nenhuma nota da turma "ESS - (2026/1)" foi alterada
+
 Scenario: Tentativa de importação com planilha contendo notas fora do intervalo permitido
 Given That the user is at the details of the spreadsheet page
 And the spreadsheet contains a grade bigger then 10 or lower then 0
