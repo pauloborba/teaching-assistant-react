@@ -12,7 +12,7 @@ Scenario: Importação bem-sucedida de uma planilha de notas
 Given seleciono a planilha "notas.csv" com as linhas:
     | cpf            | Requirements | Design |
     | 123.456.789-00 | 8.5          | 9      |
-    | 111.444.777-33 | 7,5          | 6      |
+    | 111.444.777-35 | 7,5          | 6      |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema mostra uma mensagem de confirmação de preenchimento
 And na linha do aluno "Roberto" vejo a nota "8.5" na meta "Requirements"
