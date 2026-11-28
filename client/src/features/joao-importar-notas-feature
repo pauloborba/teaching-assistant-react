@@ -16,7 +16,7 @@ Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema mostra uma mensagem de confirmação de preenchimento
 And na linha do aluno "Roberto" vejo a nota "8.5" na meta "Requirements"
-And na linha do aluno "Carlos" vejo a nota "7.5" na meta "Requirements"ing
+And na linha do aluno "Carlos" vejo a nota "7.5" na meta "Requirements"
 
 Scenario: Importação aceita CPF sem pontuação
 Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
@@ -25,6 +25,14 @@ Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema mostra uma mensagem de confirmação de preenchimento
 And na linha do aluno "Roberto" vejo a nota "9" na meta "Design"
+
+Scenario: Importação de planilha separada por ponto e/ou vírgula
+Given seleciono a planilha "notas.csv" separada por ponto e/ou vírgula com as linhas:
+    | cpf            | avaliacao | nota |
+    | 529.982.247-25 | Tests     | 7,5  |
+When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
+Then o sistema mostra uma mensagem de confirmação de preenchimento
+And na linha da aluna "Marina" vejo a nota "7.5" na meta "Tests"
 
 Scenario: Importação sobrescreve notas já existentes
 Given o aluno "Roberto" possui a nota "5" na meta "Requirements" da turma "ESS - (2026/1)"
@@ -115,7 +123,7 @@ Then o sistema recusa a importação
 And exibe uma mensagem de erro informando que a planilha é grande demais
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
-Scenario Outline: Tentativa de importação de planilha vazia
+Scenario: Tentativa de importação de planilha vazia
 Given seleciono uma planilha .csv <conteudo>
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema recusa a importação
