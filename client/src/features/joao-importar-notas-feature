@@ -65,32 +65,59 @@ And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 Scenario: Tentativa de importação de planilha sem uma das colunas obrigatórias
 Given seleciono a planilha "notas.csv" com as colunas "cpf" e "avaliacao" e as linhas:
     | cpf            | avaliacao    |
-    | 529.982.247-25 | Requirements |
+    | 123.456.789-00 | Requirements |
 When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
 Then o sistema recusa a importação
 And exibe uma mensagem de erro informando que a coluna "nota" é obrigatória
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
-Scenario: Tentativa de importação com planilha contendo notas fora do intervalo permitido
-Given That the user is at the details of the spreadsheet page
-And the spreadsheet contains a grade bigger then 10 or lower then 0
-When he clicks de button import
-Then the system must refuse the import
-And show an warning which says "there are one invalid grade in the spreadsheet"
-And the system must send an confirmation mail to the user
+Scenario: Tentativa de importação com nota fora do intervalo permitido
+Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
+    | cpf            | avaliacao    | nota   |
+    | 123.456.789-00 | Requirements | 10,1 |
+When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
+Then o sistema recusa a importação
+And exibe uma mensagem de erro sobre uma ou mais notas inválidas
+And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
-Scenario: Importação parcial com ignorar linhas inválidas
-Given that the user submited an spreadsheet with 20 students
-WHen two lines contains grades in text format
-Then the system must import the 18 valid students
-And generate an error message that says "Invalid type lines: Some students could not be imported"
+Scenario: Tentativa de importação com nota não numérica
+Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
+    | cpf            | avaliacao    | nota   |
+    | 123.456.789-00 | Requirements | abc |
+When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
+Then o sistema recusa a importação
+And exibe uma mensagem de erro sobre uma ou mais notas inválidas
+And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
-Scenario: Importação de arquivo grande demais
-Given that the user submited a file that surpasses the size limit
-When he clicks the preview button
-The system must show an error message
+Scenario: Tentativa de importação com avaliação inexistente
+Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
+    | cpf            | avaliacao | nota |
+    | 123.456.789-00 | Física    | 8    |
+When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
+Then o sistema recusa a importação
+And exibe uma mensagem de erro informando que a avaliação "Física" não existe
+And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
-Scenario: Exportar relatório de notas importadas com sucesso
-Given that the user finished importing an spreadsheet
-When he clicks "Baixar relatório"
-Then the system must generate an PDF archive with the resume of the saved grades
+Scenario: Tentativa de importação com a mesma nota repetida na planilha
+Given seleciono a planilha "notas.csv" com as colunas "cpf", "avaliacao" e "nota" e as linhas:
+    | cpf            | avaliacao    | nota |
+    | 123.456.789-00 | Requirements | 8    |
+    | 123.456.789-00 | Requirements | 9    |
+When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
+Then o sistema recusa a importação
+And exibe uma mensagem de erro informando que há notas repetidas para o mesmo aluno e a mesma avaliação
+And nenhuma nota da turma "ESS - (2026/1)" foi alterada
+
+Scenario: Tentativa de importação de arquivo maior que o limite
+Given seleciono uma planilha .csv com mais de 1MB
+When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
+Then o sistema recusa a importação
+And exibe uma mensagem de erro informando que a planilha é grande demais
+And nenhuma nota da turma "ESS - (2026/1)" foi alterada
+
+Scenario Outline: Tentativa de importação de planilha vazia
+Given seleciono uma planilha .csv <conteudo>
+When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
+Then o sistema recusa a importação
+And exibe uma mensagem de erro informando que a planilha está vazia
+And nenhuma nota da turma "ESS - (2026/1)" foi alterada
