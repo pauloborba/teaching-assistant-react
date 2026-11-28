@@ -105,9 +105,11 @@ function csvOf(table: DataTable, delimiter: string): string {
 }
 
 async function feedbackText(kind: 'status' | 'alert'): Promise<string> {
-  const selector = `[data-testid="grade-import-feedback"][role="${kind}"]`;
+  const selector = '[data-testid="grade-import-feedback"]';
   await page.waitForSelector(selector);
-  return page.$eval(selector, el => el.textContent || '');
+  const { role, text } = await page.$eval(selector, el => ({ role: el.getAttribute('role'), text: el.textContent || '' }));
+  assert.equal(role, kind, `Esperava uma mensagem do tipo "${kind}", mas a tela mostra "${role}": ${text}`);
+  return text;
 }
 
 BeforeAll({ timeout: 60000 }, async () => {
