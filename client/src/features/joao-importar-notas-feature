@@ -55,6 +55,13 @@ Then o sistema recusa a importação
 And exibe uma mensagem de erro informando que o CPF "390.533.447-05" não foi encontrado na turma
 And nenhuma nota da turma "ESS - (2026/1)" foi alterada
 
+Scenario: Tentativa de upload de arquivo com formato inválido
+Given seleciono o arquivo "notas.xlsx", que não é do tipo .csv
+When solicito o preenchimento da tabela da turma "ESS - (2026/1)"
+Then o sistema recusa a importação
+And exibe uma mensagem de erro de leitura da planilha
+And nenhuma nota da turma "ESS - (2026/1)" foi alterada
+
 Scenario: Tentativa de importação com planilha contendo notas fora do intervalo permitido
 Given That the user is at the details of the spreadsheet page
 And the spreadsheet contains a grade bigger then 10 or lower then 0
