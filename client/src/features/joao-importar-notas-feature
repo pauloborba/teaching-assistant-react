@@ -1,6 +1,12 @@
 Feature: Importar notas de uma planilha.
-Queremos uma feature que permita que o professor usuário seja capaz de importar
-as notas dos alunos a partir de uma outra planilha externa (ex: numbers, excel etc.).
+    As a professor
+    I want to importar as notas dos alunos por meio de uma planilha .csv
+    So that eu perca menos tempo preenchendo notas
+
+Background:
+Given estou na tela de importar notas
+And a turma "ESS - (2026/1)" está configurada com o modelo de avaliação "Numérico de 0 a 10 sem pesos"
+And a turma "ESS - (2026/1)" possui a aluna "Marina" com CPF "529.982.247-25" e o aluno "Carlos" com CPF "111.444.777-35"
 
 Scenario: Visualização bem-sucedida de importação
 Given that the user is at the import grades page
