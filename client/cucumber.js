@@ -14,7 +14,7 @@ module.exports = {
   joao: {
     require: ['acceptance/joao.steps.ts'],
     requireModule: ['ts-node/register'],
-    paths: ['src/features/joao-importar-notas-feature.feature'],
+    paths: ['src/features/joao-importar-notas.feature'],
     format: ['progress', 'json:reports/joao.json', 'html:reports/joao.html']
   },
   default: {
