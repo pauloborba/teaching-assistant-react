@@ -40,6 +40,15 @@ export function gradeImportRoutes(classes: Classes, onStateChanged: () => void):
   return router;
 }
 
+/**
+ * The middleware built by multer, typed loosely. In this monorepo the types
+ * of Express are installed twice (in server/node_modules and in the root
+ * node_modules) and multer's types come from the root copy, so the two
+ * Request types are not assignable to each other, although at run time they
+ * are the same object.
+ */
+type SpreadsheetUpload = (req: unknown, res: unknown, done: (error?: unknown) => void) => void;
+
 /** Reads the uploaded spreadsheet into req.file, turning upload problems into HTTP errors. */
 function receiveSpreadsheet(): RequestHandler {
   const upload = multer({
@@ -52,10 +61,10 @@ function receiveSpreadsheet(): RequestHandler {
       }
       accept(null, true);
     }
-  }).single(SPREADSHEET_FIELD);
+  }).single(SPREADSHEET_FIELD) as unknown as SpreadsheetUpload;
 
   return (req, res, next) => {
-    upload(req, res, (error: unknown) => {
+    upload(req, res, (error?: unknown) => {
       if (error instanceof multer.MulterError) {
         next(error.code === 'LIMIT_FILE_SIZE'
           ? new HttpError(413, 'The spreadsheet is too large (the limit is 1 MB)')
