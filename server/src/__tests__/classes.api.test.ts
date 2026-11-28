@@ -171,8 +171,6 @@ describe('Class endpoints', () => {
 });
 
 describe('Enrollment endpoints', () => {
-
-describe('Enrollment endpoints', () => {
   beforeEach(async () => {
     clearState();
     await createStudent();
