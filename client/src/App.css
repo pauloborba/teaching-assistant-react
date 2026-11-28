@@ -1229,3 +1229,8 @@ tbody tr:last-child td {
   padding: 20px;
   text-align: center;
 }
+
+/* Import of grades from a spreadsheet */
+.import-grade { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid #ddd; border-radius: 8px; }
+.import-grade-help { color: #555; font-size: 0.9rem; margin: 0.25rem 0 0.75rem; }
+.import-grade-controls { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
