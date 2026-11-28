@@ -11,6 +11,12 @@ module.exports = {
     paths: ['src/features/fernando-calculo-media.feature', 'src/features/fernando-color-coding.feature'],
     format: ['progress', 'json:reports/fernando.json', 'html:reports/fernando.html']
   },
+  joao: {
+    require: ['acceptance/joao.steps.ts'],
+    requireModule: ['ts-node/register'],
+    paths: ['src/features/joao-importar-notas.feature'],
+    format: ['progress', 'json:reports/joao.json', 'html:reports/joao.html']
+  },
   default: {
     require: [
       'ts-node/register',
