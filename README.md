@@ -53,17 +53,6 @@ The ports and the address the client uses for the API come from `client/.env`
 (`PORT`, `REACT_APP_API_URL`) and from the server's `PORT` variable, documented
 in `server/.env.example`. Change them there if those ports are taken.
 
-### Generating exam PDFs
-
-The **Gerar PDFs** tab generates individual exams from an exam already
-registered (see the integration guide for questions and exams). Choose the exam,
-fill in the evaluation type, date and number of students and press **Gerar PDF**.
-The browser downloads a ZIP with one PDF per student and `gabaritos.xlsx`, the
-answer keys. Every exam has its own order of questions and alternatives and a
-unique code, repeated in its answer key; the true alternatives are never printed
-on the student's exam. When there are fewer possible variations than students the
-ZIP is still produced, with a warning. The endpoint is `POST /api/exams/:code/pdfs`.
-
 ### Where the data is kept
 
 The server keeps the students and classes in memory and writes them to

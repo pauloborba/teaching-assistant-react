@@ -1230,99 +1230,631 @@ tbody tr:last-child td {
   text-align: center;
 }
 
-/* Exam creation */
-.exam-section {
-  margin-bottom: 2rem;
+/* Auto-grading */
+.auto-grading {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
 }
 
-.exam-hint {
+.auto-grading-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.alternatives-input {
+  width: 5rem;
+}
+
+/* ---------- Auto-grade button (Evaluations tab) ---------- */
+.evaluation-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.5rem 0;
+}
+
+.auto-grade-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #1d8348;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1d8348;
+  font-weight: 600;
+  cursor: pointer;
+}
+.auto-grade-btn:hover {
+  background: #eaf6ee;
+}
+
+.rank-order-note {
+  margin: 0.25rem 0 0.5rem;
+  color: #6b7280;
+  font-size: 0.9em;
+}
+
+.link-btn {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #2563eb;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rank-badge {
+  display: inline-block;
+  margin-right: 0.5rem;
+  padding: 0 0.4rem;
+  border-radius: 4px;
+  background: #eef2ff;
+  color: #1e3a8a;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+/* ---------- Popup ---------- */
+.auto-grading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.auto-grading-modal {
+  box-sizing: border-box;
+  width: min(680px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.25rem 1.5rem 1.5rem;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #111827;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.auto-grading-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.auto-grading-modal-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.auto-grading-close {
+  border: none;
+  background: transparent;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
   color: #6b7280;
 }
 
-.exam-question-list {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 1rem;
+.auto-grading-subtitle {
+  margin: 0.25rem 0 1rem;
+  color: #6b7280;
 }
 
-.exam-question-list li {
+.auto-grading-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+/* ---------- Rounded sheet boxes (icon + text) ---------- */
+.sheet-dropzone-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.sheet-dropzone {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1rem 1.6rem;
+  border: 3px solid #1f2937;
+  border-radius: 32px;
+  background: #ffffff;
+  cursor: pointer;
+}
+.sheet-dropzone:hover,
+.sheet-dropzone.dragging {
+  border-color: #1d8348;
+  background: #f1faf4;
+}
+.sheet-dropzone.has-file {
+  border-color: #1d8348;
+}
+.sheet-dropzone:focus-within {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+/* After .has-file: a chosen sheet with a problem is red, not green */
+.sheet-dropzone.has-problem {
+  border-color: #b42318;
+  background: #fef3f2;
+}
+
+.sheet-problem {
+  margin-left: 1.6rem;
+  color: #b42318;
+  font-size: 0.85em;
+}
+.form-group .sheet-problem {
+  display: block;
+  margin: 0.3rem 0 0;
+}
+
+.sheet-dropzone .sheet-icon {
+  flex: none;
+}
+
+.sheet-dropzone-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.sheet-dropzone-title {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.sheet-dropzone-hint {
+  color: #374151;
+  font-size: 0.9rem;
+}
+
+.sheet-file-name {
+  overflow-wrap: anywhere;
+}
+
+/* The input stays in the page (so it can be reached and tested) but is not drawn */
+.sheet-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.sheet-remove {
+  align-self: flex-start;
+  margin-left: 1.6rem;
+  border: none;
+  background: none;
+  padding: 0;
+  color: #b42318;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 0.85em;
+}
+
+/* The example of the expected format, faded like a placeholder */
+.sheet-example-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  opacity: 0.45;
+  pointer-events: none;
+  user-select: none;
+}
+
+.sheet-example {
+  border-collapse: collapse;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.sheet-example th,
+.sheet-example td {
+  padding: 0.12rem 0.45rem;
+  border: 1px solid #9ca3af;
+  text-align: left;
+}
+.sheet-example th {
+  background: #e5e7eb;
+  font-weight: 600;
+}
+
+.auto-grading-help {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.85em;
+}
+
+.auto-grading-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.auto-grading-notice {
+  margin: 0;
+  color: #7a4b00;
+}
+
+/* ---------- Failed correction ---------- */
+.auto-grading-error {
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid #b42318;
+  border-radius: 6px;
+  background: #fef3f2;
+  color: #7a271a;
+}
+.auto-grading-error ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.2rem;
+}
+
+/* ---------- Result ---------- */
+.auto-grading-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.auto-grading-message {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+}
+.auto-grading-message.ok {
+  background: #e6f4ea;
+  color: #14532d;
+}
+.auto-grading-message.with-warnings {
+  background: #fff4e5;
+  color: #7a4b00;
+}
+
+.auto-grading-alert {
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid #d97706;
+  background: #fffbeb;
+}
+
+.ranking-scroll {
+  overflow-x: auto;
+}
+
+.ranking-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ranking-table th,
+.ranking-table td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+  vertical-align: top;
+}
+
+.warning-badge {
+  display: inline-block;
+  margin-right: 0.5rem;
+  padding: 0 0.4rem;
+  border-radius: 4px;
+  background: #fff4e5;
+  color: #7a4b00;
+  font-size: 0.85em;
+}
+
+.invalid-answer {
+  color: #b42318;
+}
+
+/* ---------- Numeric grade fields: the spin arrows only get in the way ---------- */
+.grade-numeric::-webkit-outer-spin-button,
+.grade-numeric::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.grade-numeric {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* ---------- Goals editor (class form) ---------- */
+.goals-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.goal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.goal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #1e3a8a;
+}
+
+.goal-chip-remove {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  color: inherit;
+}
+.goal-chip-remove:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.goal-add {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.goals-note {
+  color: #6b7280;
+}
+
+/* Navegação interna da aba Provas */
+
+.exam-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.exam-navigation button {
+  padding: 0.75rem 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: white;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.exam-navigation button.active {
+  color: white;
+  background: #667eea;
+  border-color: #667eea;
+}
+
+/* Formulário e listagem */
+
+.create-exam,
+.exam-history {
+  max-width: 1000px;
+}
+
+.exam-section {
+  margin: 1.5rem 0;
+  padding: 1.5rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.exam-section label {
+  display: block;
+  margin: 0.75rem 0;
+  font-weight: 600;
+}
+
+.exam-section input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+}
+
+.exam-question-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-left: 0;
+  list-style: none;
+}
+
+.exam-question-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 1rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  margin-bottom: 0.5rem;
-}
-
-.exam-new-question {
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
   padding: 1rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: white;
 }
 
-.exam-new-question textarea,
-.exam-alternative input[type='text'] {
-  width: 100%;
-  box-sizing: border-box;
+.exam-question-item p {
+  margin: 0.5rem 0 0;
+  color: #6b7280;
 }
 
-.exam-alternative {
-  display: grid;
-  grid-template-columns: 8rem 1fr auto auto;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
+.exam-question-item button,
+.exam-section button {
+  padding: 0.65rem 1rem;
+  border: none;
+  border-radius: 6px;
+  background: #667eea;
+  color: white;
+  cursor: pointer;
 }
 
-.exam-correct {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
+.exam-section button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
-.exam-actions {
-  display: flex;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
+.exam-selected-label {
+  font-size: 0.85rem;
+  color: #059669;
+  font-weight: 600;
 }
 
-.exam-field-error {
-  color: #c53030;
-  margin: 0.75rem 0 0;
-}
-
-.exam-feedback {
-  margin-top: 1rem;
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  border: 1px solid;
-}
-
+.exam-feedback-success,
 .exam-feedback-error {
-  background-color: #fee;
-  color: #c53030;
-  border-color: #fc8181;
-}
-
-.exam-feedback-warning {
-  background-color: #fffbeb;
-  color: #92400e;
-  border-color: #fbbf24;
+  padding: 1rem;
+  border-radius: 6px;
+  margin: 1rem 0;
 }
 
 .exam-feedback-success {
-  background-color: #f0fff4;
-  color: #276749;
-  border-color: #9ae6b4;
+  background: #dcfce7;
+  color: #166534;
 }
 
-.exam-section select {
-  width: 100%;
-  padding: 0.75rem;
-  border: 2px solid #e2e8f0;
-  border-radius: 6px;
-  font-size: 1rem;
-  background-color: #fff;
+.exam-feedback-error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+
+/* Visualização das alternativas na criação de provas */
+
+.create-exam .exam-available-question {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+}
+
+.exam-question-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.exam-question-info {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Botão expansível */
+
+.create-exam .exam-toggle-alternatives {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    background: transparent;
+    border: none;
+    color: #6654bb;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.create-exam .exam-toggle-alternatives:hover {
+    color: #4338a0;
+    background: transparent;
+    text-decoration: underline;
+}
+
+/* Lista expandida */
+
+.exam-alternatives-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    list-style: none;
+    padding: 1rem 0 0;
+    margin: 0;
+    border-top: 1px solid #e2e8f0;
+}
+
+.exam-alternatives-preview li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid;
+    border-radius: 8px;
+    font-size: 0.9rem;
+}
+
+.exam-alternative-text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: #24334d;
+}
+
+.exam-alternative-letter {
+    font-weight: 600;
+    color: #64748b;
+}
+
+.exam-alternative-classification {
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Alternativa verdadeira */
+
+.exam-alternatives-preview .exam-alternative-true {
+    background: #f0f8f3;
+    border-color: #d5e8db;
+}
+
+.exam-alternative-true .exam-alternative-classification {
+    color: #278553;
+}
+
+/* Alternativa falsa */
+
+.exam-alternatives-preview .exam-alternative-false {
+    background: #fff1f1;
+    border-color: #efd4d4;
+}
+
+.exam-alternative-false .exam-alternative-classification {
+    color: #b64040;
+}
+
+@media (max-width: 600px) {
+    .exam-question-header {
+        flex-wrap: wrap;
+    }
+
+    .exam-alternatives-preview li {
+        flex-wrap: wrap;
+    }
 }

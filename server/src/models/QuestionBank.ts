@@ -1,26 +1,62 @@
 import { Question } from './Question';
 import { DomainError } from './DomainError';
 
-/** STAND-IN (see Question.ts): in-memory collection of questions. */
 export class QuestionBank {
-  private readonly questions = new Map<string, Question>();
+    private questions: Question[] = [];
 
-  add(question: Question): Question {
-    this.questions.set(question.code, question);
-    return question;
-  }
+    addQuestion(
+        question: Question,
+        onChanged: () => void = () => {}
+    ): Question {
+        if (this.findQuestionByCode(question.code)) {
+            throw new DomainError(
+                'Já existe uma questão com esse código'
+            );
+        }
 
-  getAllQuestions(): Question[] {
-    return Array.from(this.questions.values());
-  }
+        const alreadyExists = this.questions.some(
+            existing =>
+                this.getSignature(existing) === this.getSignature(question)
+        );
 
-  findQuestionByCode(code: string): Question | undefined {
-    return this.questions.get(code);
-  }
+        if (alreadyExists) {
+            throw new DomainError(
+                'Essa questão já foi criada no sistema'
+            );
+        }
 
-  require(code: string): Question {
-    const question = this.findQuestionByCode(code);
-    if (!question) throw new DomainError(`Questão não encontrada: ${code}`);
-    return question;
-  }
+        this.questions.push(question);
+
+        try {
+            onChanged();
+        } catch (error) {
+            // Desfaz a inclusão caso a persistência falhe
+            this.questions.pop();
+
+            throw error;
+        }
+
+        return question;
+    }
+
+
+    getAllQuestions(): Question[] {
+        return [...this.questions];
+    }
+
+    findQuestionByCode(code: string): Question | undefined {
+        return this.questions.find(question => question.code === code);   
+    }
+
+    private getSignature(question: Question): string {
+        const alternatives = question.alternatives
+            .map(a => JSON.stringify([a.text, a.isTrue]))
+            .sort();
+
+        return JSON.stringify([
+            question.subject,
+            question.statement,
+            alternatives
+        ]);
+    }
 }

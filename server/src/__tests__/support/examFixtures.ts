@@ -1,4 +1,5 @@
 import * as zlib from 'zlib';
+import { Exam } from '../../models/Exam';
 import { Question, QuestionData } from '../../models/Question';
 import { QuestionBank } from '../../models/QuestionBank';
 import { ExamBank } from '../../models/ExamBank';
@@ -22,8 +23,8 @@ export interface Registered {
 export function registerExam(questions: ReturnType<typeof questionData>[] = ['A', 'B', 'C'].map(n => questionData(n))): Registered {
   const questionBank = new QuestionBank();
   const examBank = new ExamBank(questionBank);
-  const created = questions.map(q => questionBank.add(Question.create(q)));
-  const exam = examBank.addExam({ name: 'Prova de Git', questionCodes: created.map(q => q.code) });
+  const created = questions.map(q => questionBank.addQuestion(new Question(q.subject, q.statement, q.alternatives)));
+  const exam = examBank.addExam(new Exam('Prova de Git', created.map(q => q.code)));
   return { questionBank, examBank, examCode: exam.code, questions: created };
 }
 

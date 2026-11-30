@@ -1,33 +1,36 @@
 import { Question } from './Question';
 
-/** STAND-IN written from the integration guide; keep the integrated branch's version when merging. */
+// Representa uma prova cadastrada
 export interface Exam {
-  code: string;
-  name: string;
-  questionCodes: string[];
+    code: string;
+    name: string;
+    questionCodes: string[];
 }
 
+// Dados que enviamos para criar uma prova
 export interface CreateExamRequest {
-  name: string;
-  questionCodes: string[];
+    name: string;
+    questionCodes: string[];
 }
 
+// Dados completos retornados pela consulta de uma prova
 export interface ExamDetail extends Exam {
-  questions: Question[];
-  subjects: string[];
+    questions: Question[];
+    subjects: string[];
 }
 
-/** Data the professor gives to generate the PDFs of a registered exam. */
+
+// Dados informados pelo professor para gerar os PDFs de uma prova cadastrada
 export interface GenerateExamPdfsRequest {
-  evaluationType: string;
-  evaluationDate: string;
-  studentCount: number;
+    evaluationType: string;
+    evaluationDate: string;
+    studentCount: number;
 }
 
-/** The archive produced by the server. */
+// Arquivo compactado produzido pelo servidor
 export interface GeneratedPdfPackage {
-  blob: Blob;
-  fileName: string;
-  /** Present when the archive was produced with a caveat, e.g. repeated exams. */
-  warning?: string;
+    blob: Blob;
+    fileName: string;
+    // Presente quando o arquivo foi gerado com ressalva (ex.: provas repetidas)
+    warning?: string;
 }

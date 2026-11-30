@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import App from '../App';
 import { studentService } from '../services/StudentService';
 import { classService } from '../services/ClassService';
+import { questionService } from '../services/QuestionService';
 import { ana, bruno, softwareEngineering, databases } from '../test-support/fixtures';
 
 jest.mock('../services/StudentService', () => ({
@@ -14,24 +15,40 @@ jest.mock('../services/ClassService', () => ({
 jest.mock('../services/EnrollmentService', () => ({
   enrollmentService: { enrollStudent: jest.fn(), updateEvaluation: jest.fn() }
 }));
+jest.mock('../services/QuestionService', () => ({
+  questionService: { getAllQuestions: jest.fn(), createQuestion: jest.fn() }
+}));
 
 const getAllStudents = studentService.getAllStudents as jest.Mock;
 const getAllClasses = classService.getAllClasses as jest.Mock;
+const getAllQuestions = questionService.getAllQuestions as jest.Mock;
 
 describe('App', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     getAllStudents.mockResolvedValue([ana, bruno]);
     getAllClasses.mockResolvedValue([softwareEngineering, databases]);
+    getAllQuestions.mockResolvedValue([]);
   });
 
-  test('shows the header, the four tabs and the Students tab by default', async () => {
+  
+  test('exibe criação de questões dentro da aba Provas', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByTestId('exams-tab'));
+    expect(screen.getByRole('heading', { name: 'Provas' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Criar questão' })).toBeInTheDocument();
+    expect(await screen.findByText('Nenhuma questão cadastrada.')).toBeInTheDocument();
+    expect(screen.queryByTestId('questions-tab')).not.toBeInTheDocument();
+  });
+
+
+  test('shows the header, the three tabs and the Students tab by default', async () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Teaching Assistant React' })).toBeInTheDocument();
     expect(screen.getByTestId('students-tab')).toHaveClass('active');
     expect(screen.getByTestId('evaluations-tab')).not.toHaveClass('active');
     expect(screen.getByTestId('classes-tab')).toBeInTheDocument();
-    expect(screen.getByTestId('pdfs-tab')).toBeInTheDocument();
     expect(await screen.findByTestId('student-row-123.456.789-01')).toBeInTheDocument();
     expect(screen.getByTestId('student-row-987.654.321-00')).toBeInTheDocument();
     expect(screen.getByTestId('student-form')).toBeInTheDocument();

@@ -6,16 +6,16 @@ import { classService } from './services/ClassService';
 import StudentsTab from './components/StudentsTab';
 import Evaluations from './components/Evaluations';
 import Classes from './components/Classes';
-import ExamPdfGeneration from './components/ExamPdfGeneration';
+import ProvasTab from './components/ProvasTab';
 import './App.css';
 
-type TabType = 'students' | 'evaluations' | 'classes' | 'pdfs';
+type TabType = 'students' | 'evaluations' | 'classes' | 'exams';
 
 const TABS: { type: TabType; label: string }[] = [
   { type: 'students', label: 'Students' },
   { type: 'evaluations', label: 'Evaluations' },
   { type: 'classes', label: 'Classes' },
-  { type: 'pdfs', label: 'Gerar PDFs' }
+  { type: 'exams', label: 'Exams'}
 ];
 
 /**
@@ -142,7 +142,9 @@ const App: React.FC = () => {
             />
           )}
 
-          {activeTab === 'pdfs' && <ExamPdfGeneration />}
+          {activeTab === 'exams' && (
+            <ProvasTab />
+          )}
         </div>
       </main>
     </div>

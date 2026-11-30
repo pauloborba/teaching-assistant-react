@@ -1,55 +1,74 @@
-import { randomUUID } from 'crypto';
-import { DomainError } from './DomainError';
+import { randomUUID } from 'crypto'
+import { DomainError } from './DomainError'
 
-/**
- * STAND-IN for the Question model of the "Criar Questões" feature, written
- * from the integration guide so that this branch runs on its own. When
- * merging, keep the integrated branch's version: PDF generation only uses
- * `toJSON()` and the shape below.
- */
 export interface Alternative {
-  text: string;
-  isTrue: boolean;
+    text: string
+    isTrue: boolean
 }
 
+/** Plain-object form of a Question (what toJSON returns). */
 export interface QuestionData {
-  code: string;
-  subject: string;
-  statement: string;
-  alternatives: Alternative[];
+    code: string;
+    subject: string;
+    statement: string;
+    alternatives: Alternative[];
 }
 
 export class Question {
-  private constructor(
-    readonly code: string,
-    readonly subject: string,
-    readonly statement: string,
-    readonly alternatives: Alternative[]
-  ) {}
+    readonly code: string;
+    readonly subject: string;
+    readonly statement: string;
+    private readonly _alternatives: Alternative [];
 
-  /** @throws DomainError when the data violates the rules of a question */
-  static create(data: { subject?: unknown; statement?: unknown; alternatives?: unknown }, code: string = randomUUID()): Question {
-    const subject = typeof data.subject === 'string' ? data.subject.trim() : '';
-    const statement = typeof data.statement === 'string' ? data.statement.trim() : '';
-    if (!subject) throw new DomainError('Assunto é obrigatório');
-    if (!statement) throw new DomainError('Enunciado é obrigatório');
-    if (!Array.isArray(data.alternatives) || data.alternatives.length === 0) {
-      throw new DomainError('A questão deve ter pelo menos uma alternativa');
+    constructor(
+        subject: string,
+        statement: string,
+        alternatives: Alternative[],
+        code: string = randomUUID()
+    )   {
+        if (typeof subject != 'string' || !subject.trim()) {
+            throw new DomainError('É preciso definir o assunto da questão');
+        }
+        
+        if (typeof statement != 'string' || !statement.trim()) {
+            throw new DomainError('É preciso definir o enunciado da questão');
+        }
+
+        if (!Array.isArray(alternatives) || alternatives.length === 0) {
+            throw new DomainError('É preciso adicionar alternativas para a questão')
+        }
+
+        for (const alternative of alternatives) {
+            if (
+                !alternative ||
+                typeof alternative.text !== 'string' ||
+                !alternative.text.trim() ||
+                typeof alternative.isTrue !== 'boolean'
+            ) {
+                throw new DomainError('Alternativa inválida');
+            }
+        }
+
+        this.code = code;
+        this.subject = subject.trim();
+        this.statement = statement.trim();
+        this._alternatives = alternatives.map(a => ({
+            text: a.text.trim(),
+            isTrue: a.isTrue
+        }));
     }
-    const alternatives = data.alternatives.map((raw: { text?: unknown; isTrue?: unknown } | null): Alternative => {
-      const text = typeof raw?.text === 'string' ? raw.text.trim() : '';
-      if (!text || typeof raw?.isTrue !== 'boolean') throw new DomainError('Alternativa inválida');
-      return { text, isTrue: raw.isTrue };
-    });
-    return new Question(code, subject, statement, alternatives);
-  }
 
-  toJSON(): QuestionData {
-    return {
-      code: this.code,
-      subject: this.subject,
-      statement: this.statement,
-      alternatives: this.alternatives.map(a => ({ ...a }))
-    };
-  }
+    get alternatives(): Alternative[] {
+        return this._alternatives.map(a => ({ ...a }));
+    }
+
+    toJSON(): QuestionData {
+        return {
+            code: this.code,
+            subject: this.subject,
+            statement: this.statement,
+            alternatives: this.alternatives
+        };
+    }
 }
+

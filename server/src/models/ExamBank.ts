@@ -1,47 +1,103 @@
-import { randomUUID } from 'crypto';
-import { DomainError } from './DomainError';
 import { Exam } from './Exam';
 import { Question } from './Question';
 import { QuestionBank } from './QuestionBank';
+import { DomainError } from './DomainError';
 
-/** STAND-IN (see Question.ts): in-memory exams with the query methods of the integration guide. */
 export class ExamBank {
-  private readonly exams = new Map<string, Exam>();
+    private exams: Exam[] = [];
 
-  constructor(private readonly questionBank: QuestionBank) {}
+    constructor(
+        private readonly questionBank: QuestionBank
+    ) {}
 
-  addExam(data: { name?: unknown; questionCodes?: unknown }): Exam {
-    const name = typeof data.name === 'string' ? data.name.trim() : '';
-    if (!name) throw new DomainError('Nome da prova é obrigatório');
-    const codes = data.questionCodes;
-    if (!Array.isArray(codes) || codes.length === 0 || codes.some(c => typeof c !== 'string')) {
-      throw new DomainError('A prova deve ter pelo menos uma questão');
+    addExam(
+        exam: Exam,
+        onChanged: () => void = () => {}
+    ): Exam {
+        if (this.findExamByCode(exam.code)) {
+            throw new DomainError(
+                'Já existe uma prova com esse código'
+            );
+        }
+        // Verifica se o nome já foi utilizado
+        const alreadyExists = this.exams.some(
+            existing => existing.name == exam.name
+        );
+        
+        if (alreadyExists) {
+            throw new DomainError(
+                'Já existe uma prova com esse nome'
+            );
+        }
+
+        // Obtém os códigos das questões cadastradas
+        const registeredCodes = new Set(
+            this.questionBank.getAllQuestions().map(
+                question => question.code
+            )
+        );
+
+        // Verifica se todas as questões selecionadas existem
+        for (const code of exam.getQuestionCodes()) {
+            if (!registeredCodes.has(code)) {
+                throw new DomainError(
+                    'Questão ' + code + ' não encontrada'
+                );
+            }
+        }
+
+        // Registra a prova
+        this.exams.push(exam);
+
+        try {
+            onChanged();
+        } catch (error) {
+            // Desfaz a inclusão caso a persistência falhe.
+            this.exams.pop();
+
+            throw error;
+        }
+
+        return exam;
     }
-    if (new Set(codes).size !== codes.length) throw new DomainError('A prova não admite questões repetidas');
-    codes.forEach(code => this.questionBank.require(code));
-    if (this.getAllExams().some(e => e.name.toLowerCase() === name.toLowerCase())) {
-      throw new DomainError('Já existe uma prova com esse nome');
+
+    getAllExams(): Exam[] {
+        return [...this.exams];
     }
-    const exam = new Exam(randomUUID(), name, codes);
-    this.exams.set(exam.code, exam);
-    return exam;
-  }
 
-  getAllExams(): Exam[] {
-    return Array.from(this.exams.values());
-  }
+    findExamByCode(code: string): Exam | undefined {
+        return this.exams.find(
+            exam => exam.code === code
+        );
+    }
 
-  findExamByCode(code: string): Exam | undefined {
-    return this.exams.get(code);
-  }
+    getQuestionsForExam(examCode: string): Question[] {
+        const exam = this.findExamByCode(examCode);
+        if (!exam) {
+            throw new DomainError('Prova não encontrada');
+        }
 
-  /** The questions of the exam, in the order of its questionCodes. */
-  getQuestionsForExam(examCode: string): Question[] {
-    const exam = this.findExamByCode(examCode);
-    return exam ? exam.getQuestionCodes().map(code => this.questionBank.require(code)) : [];
-  }
+        const registeredQuestions = this.questionBank.getAllQuestions();
 
-  getSubjectsForExam(examCode: string): string[] {
-    return Array.from(new Set(this.getQuestionsForExam(examCode).map(q => q.subject)));
-  }
+        return exam.getQuestionCodes().map(code => {
+            const question = registeredQuestions.find(
+                q => q.code === code
+            );
+
+            if (!question) {
+                throw new DomainError(
+                    'Questão ' + code + ' não encontrada'
+                );
+            }
+
+            return question;
+        });
+    }
+
+    getSubjectsForExam(examCode: string): string[] {
+        const questions = this.getQuestionsForExam(examCode);
+
+        return [...new Set(questions.map(question => question.subject))]
+
+    }
 }

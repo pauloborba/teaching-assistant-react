@@ -1,14 +1,32 @@
-import { CreateExamRequest, Exam, ExamDetail } from '../types/Exam';
+import {
+    Exam,
+    ExamDetail,
+    CreateExamRequest
+} from '../types/Exam';
+
 import { get, sendJson } from './apiClient';
 
 const EXAMS = '/api/exams';
 
-/** STAND-IN written from the integration guide; keep the integrated branch's version when merging. */
 export const examService = {
-  getAllExams: (): Promise<Exam[]> => get(EXAMS, 'Failed to fetch exams'),
+    // Consulta todas as provas cadastradas
+    getAllExams: (): Promise<Exam[]> =>
+        get(EXAMS, 'Não foi possível carregar as provas'),
 
-  getExamByCode: (code: string): Promise<ExamDetail> =>
-    get(`${EXAMS}/${encodeURIComponent(code)}`, 'Failed to fetch exam'),
+    // Cadastra uma nova prova
+    createExam: (data: CreateExamRequest): Promise<Exam> =>
+        sendJson(
+            'POST',
+            EXAMS,
+            data,
+            'Não foi possível criar a prova'
+        ),
+    
+    // Consulta uma prova com suas questões e assuntos
+    getExamByCode: (code: string): Promise<ExamDetail> =>
+        get(
+            EXAMS + '/' + encodeURIComponent(code),
+            'Não foi possível consultar a prova'
+        )
 
-  createExam: (request: CreateExamRequest): Promise<Exam> => sendJson('POST', EXAMS, request, 'Failed to create exam')
-};
+}
