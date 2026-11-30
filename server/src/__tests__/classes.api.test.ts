@@ -1,4 +1,3 @@
-import * as fs from 'fs';
 import request from 'supertest';
 import { Express } from 'express';
 import { newTestApp } from './support/newTestApp';
@@ -11,7 +10,8 @@ import { newTestApp } from './support/newTestApp';
 
 const student = { name: 'Ana Lima', cpf: '123.456.789-01', email: 'ana@cin.ufpe.br' };
 const otherStudent = { name: 'Bruno Melo', cpf: '987.654.321-00', email: 'bruno@cin.ufpe.br' };
-const softwareEngineering = { topic: 'Software Engineering', semester: 1, year: 2025 };
+const goals = ['Requirements', 'Configuration Management', 'Project Management', 'Design', 'Tests', 'Refactoring'];
+const softwareEngineering = { topic: 'Software Engineering', semester: 1, year: 2025, gradeType: 'concept', goals };
 const softwareEngineeringId = 'Software Engineering-2025-1';
 
 const classPath = (classId: string) => `/api/classes/${encodeURIComponent(classId)}`;
@@ -42,6 +42,8 @@ describe('Class endpoints', () => {
       topic: 'Software Engineering',
       semester: 1,
       year: 2025,
+      gradeType: 'concept',
+      goals,
       averageCalculationSpecification: {
         gradeWeights: { MA: 10, MPA: 7, MANA: 0 },
         goalWeights: {
@@ -56,7 +58,11 @@ describe('Class endpoints', () => {
   });
 
   test('POST /api/classes rejects missing fields', async () => {
-    for (const body of [{}, { topic: 'X', semester: 1 }, { topic: 'X', year: 2025 }, { semester: 1, year: 2025 }]) {
+    for (const body of [
+      {}, { topic: 'X', semester: 1 }, { topic: 'X', year: 2025 }, { semester: 1, year: 2025 },
+      { topic: 'X', semester: 1, year: 2025 }, // no gradeType or goals
+      { topic: 'X', semester: 1, year: 2025, gradeType: 'concept' }
+    ]) {
       const response = await request(app).post('/api/classes').send(body).expect(400);
       expect(response.body.error).toBe('Topic, semester, and year are required');
     }
@@ -64,11 +70,12 @@ describe('Class endpoints', () => {
 
   test('POST and PUT /api/classes reject fields of the wrong type', async () => {
     await createClass();
+    const base = { gradeType: 'concept', goals };
     const cases: [object, string][] = [
-      [{ topic: { name: 'X' }, semester: 1, year: 2025 }, 'Topic must be a non-empty string'],
-      [{ topic: '   ', semester: 1, year: 2025 }, 'Topic must be a non-empty string'],
-      [{ topic: 'X', semester: '1', year: 2025 }, 'Semester and year must be integers'],
-      [{ topic: 'X', semester: 1, year: 2025.5 }, 'Semester and year must be integers']
+      [{ topic: { name: 'X' }, semester: 1, year: 2025, ...base }, 'Topic must be a non-empty string'],
+      [{ topic: '   ', semester: 1, year: 2025, ...base }, 'Topic must be a non-empty string'],
+      [{ topic: 'X', semester: '1', year: 2025, ...base }, 'Semester and year must be integers'],
+      [{ topic: 'X', semester: 1, year: 2025.5, ...base }, 'Semester and year must be integers']
     ];
     for (const [body, error] of cases) {
       const created = await request(app).post('/api/classes').send(body).expect(400);
@@ -88,7 +95,7 @@ describe('Class endpoints', () => {
     await createClass();
     const response = await request(app)
       .put(classPath(softwareEngineeringId))
-      .send({ topic: 'Software Engineering', semester: 2, year: 2026 })
+      .send({ ...softwareEngineering, semester: 2, year: 2026 })
       .expect(200);
     expect(response.body.id).toBe('Software Engineering-2026-2');
     expect(response.body.semester).toBe(2);
@@ -99,10 +106,10 @@ describe('Class endpoints', () => {
 
   test('PUT /api/classes/:id rejects an identification already used by another class', async () => {
     await createClass();
-    await createClass({ topic: 'Databases', semester: 2, year: 2024 });
+    await createClass({ ...softwareEngineering, topic: 'Databases', semester: 2, year: 2024 });
     const response = await request(app)
       .put(classPath(softwareEngineeringId))
-      .send({ topic: 'Databases', semester: 2, year: 2024 })
+      .send({ ...softwareEngineering, topic: 'Databases', semester: 2, year: 2024 })
       .expect(400);
     expect(response.body.error).toBe('Class with same topic, year, and semester already exists');
     const list = await request(app).get('/api/classes').expect(200);
@@ -115,7 +122,7 @@ describe('Class endpoints', () => {
     await enroll(softwareEngineeringId, student.cpf);
     const response = await request(app)
       .put(classPath(softwareEngineeringId))
-      .send({ topic: 'SE', semester: 1, year: 2025 })
+      .send({ ...softwareEngineering, topic: 'SE' })
       .expect(200);
     expect(response.body.enrollments).toHaveLength(1);
   });
@@ -160,14 +167,6 @@ describe('Class endpoints', () => {
     await request(app).get(`${classPath('Nope-2025-1')}/report`).expect(404);
   });
 
-  test('POST /api/classes/gradeImport/:classId is not implemented and stores no upload', async () => {
-    const response = await request(app)
-      .post('/api/classes/gradeImport/any')
-      .attach('file', Buffer.from('a,b\n1,2'), 'grades.csv')
-      .expect(501);
-    expect(response.body.error).toBe('Endpoint not implemented yet.');
-    expect(fs.existsSync('tmp_data')).toBe(false);
-  });
 });
 
 describe('Enrollment endpoints', () => {

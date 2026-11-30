@@ -60,7 +60,7 @@ describe('App', () => {
     await screen.findByTestId('student-row-987.654.321-00');
     const filter = screen.getByLabelText('Filter by Class:') as HTMLSelectElement;
     expect(within(filter).getAllByRole('option').map(o => o.textContent)).toEqual([
-      'All Students', 'Software Engineering (2025/1)', 'Databases (2024/2)'
+      'All Students', 'Software Engineering (2025/1/concept)', 'Databases (2024/2/concept)'
     ]);
     await user.selectOptions(filter, 'Software Engineering-2025-1');
     expect(screen.getByTestId('student-row-123.456.789-01')).toBeInTheDocument();

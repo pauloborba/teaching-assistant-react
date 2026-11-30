@@ -353,6 +353,7 @@
 .exl-modal-footer {
   display: flex;
   justify-content: flex-end;
+  gap: 10px;
   padding: 14px 24px;
   background: #fff;
   border-top: 1px solid #dfe4ee;
@@ -401,4 +402,58 @@
   .exl-classification {
     margin-left: auto;
   }
+}
+
+/* Botão "Gerar PDF" e pop-up de geração */
+.exl-exam-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.exl-pdf-button {
+  background: #fff;
+  color: #695de2;
+  border: 1px solid #695de2;
+}
+
+.exl-pdf-button:hover {
+  background: #eeecfc;
+}
+
+.exl-pdf-modal {
+  max-width: 520px;
+}
+
+.exl-pdf-info {
+  margin: 0 0 14px;
+  color: #66758b;
+}
+
+.exl-pdf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.exl-pdf-field input {
+  padding: 9px 11px;
+  border: 1px solid #cfd6e4;
+  border-radius: 8px;
+}
+
+.exl-secondary-button {
+  border: 1px solid #cfd6e4;
+  background: #fff;
+  color: #233047;
+  border-radius: 9px;
+  padding: 10px 15px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.exl-modal-footer .exl-close-button:disabled {
+  cursor: progress;
+  opacity: 0.6;
 }

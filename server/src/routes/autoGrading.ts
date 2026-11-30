@@ -5,7 +5,7 @@ import { Classes } from '../models/Classes';
 import { Class } from '../models/Class';
 import { formatCPF } from '../models/CPF';
 import { rank } from '../models/Ranking';
-import { DEFAULT_ALTERNATIVES, MAX_ALTERNATIVES, MIN_ALTERNATIVES, gradeExam, isValidAlternativesCount } from '../models/AutoGrading';
+import { gradeExam } from '../models/AutoGrading';
 import { applyGrades, assertClassGoal, percentageToGrade, splitByEnrollment } from '../models/ApplyToClass';
 import { parseCsv, readAnswerKeys, readResponses } from '../models/Spreadsheet';
 import { badRequest, notFound } from './HttpError';
@@ -19,8 +19,8 @@ type UploadedFiles = { [field: string]: Express.Multer.File[] };
  * Routes for correcting exams automatically. Mounted at /api/classes.
  *
  * Both endpoints take multipart/form-data with the files `answerKey` and
- * `responses` (CSV) and the fields `goal` (the class goal that receives the
- * grades) and `alternatives` (optional, default 5):
+ * `responses` (CSV) and the field `goal` (the class goal that receives the
+ * grades). The number of alternatives of each exam comes in the answer key:
  *
  * - POST /api/classes/:classId/auto-grade/preview  grades and ranks, saves nothing
  * - POST /api/classes/:classId/auto-grade          the same, and saves the grades
@@ -67,19 +67,13 @@ export function autoGradingRoutes(classes: Classes, onStateChanged: () => void):
       }
     }
 
-    const { goal, alternatives: rawAlternatives } = req.body ?? {};
+    const { goal } = req.body ?? {};
     if (!isNonEmptyString(goal)) {
       throw badRequest('The goal that receives the grades is required');
     }
     assertClassGoal(classObj, goal);
 
-    const alternatives = rawAlternatives === undefined || rawAlternatives === '' ? DEFAULT_ALTERNATIVES : Number(rawAlternatives);
-    if (!isValidAlternativesCount(alternatives)) {
-      throw badRequest(`The number of alternatives must be an integer from ${MIN_ALTERNATIVES} to ${MAX_ALTERNATIVES}`);
-    }
-
     const output = gradeExam({
-      alternatives,
       keys: readAnswerKeys(parseCsv(answerKeyFile.buffer.toString('utf8'))),
       responses: readResponses(parseCsv(responsesFile.buffer.toString('utf8')))
     });
@@ -100,6 +94,7 @@ export function autoGradingRoutes(classes: Classes, onStateChanged: () => void):
       studentId: formatCPF(enrollment.getStudent().getCPF()), // as the rest of the API shows it
       studentName: enrollment.getStudent().getName(),
       examNumber: result.examNumber,
+      alternatives: result.alternatives,
       percentage: result.percentage,
       grade: percentageToGrade(result.percentage, gradeType),
       warnings: result.warnings,
@@ -114,7 +109,6 @@ export function autoGradingRoutes(classes: Classes, onStateChanged: () => void):
     res.json({
       saved: commit,
       goal,
-      alternatives,
       ranking,
       notInClass: notInClass.map(({ studentId, studentName, percentage }) => ({ studentId, studentName, percentage })),
       warnings: output.warnings

@@ -88,8 +88,9 @@ Then('question {int} of {string} is marked as {string}', function (question: num
     expect(questionResult.answer.kind).toBe('invalid');
     expect(warning).toBeDefined();
   } else if (situation === 'blank answer') {
-    // A blank answer scores zero but, unlike an invalid one, raises no alert
-    expect(warning).toBeUndefined();
+    // All answers are mandatory: a blank answer is an invalid one (an empty cell), scores zero and raises an alert
+    expect(questionResult.answer).toEqual({ kind: 'invalid', raw: '' });
+    expect(warning).toContain('(empty)');
   } else {
     throw new Error(`Unknown situation "${situation}"`);
   }

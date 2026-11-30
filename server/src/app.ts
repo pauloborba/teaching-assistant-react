@@ -15,6 +15,7 @@ import { questionRoutes } from './routes/questions';
 import { autoGradingRoutes } from './routes/autoGrading';
 import { ExamBank } from './models/ExamBank';
 import { examRoutes } from './routes/exams';
+import { examPdfRoutes } from './routes/examPdfs';
 import { examSubmissionRoutes } from './routes/examSubmissions';
 
 /** Everything the HTTP application needs, injected by the composition root. */
@@ -62,6 +63,7 @@ export function createApp({
   app.use('/api/classes', gradeImportRoutes(classes, onStateChanged));
   app.use('/api/classes', autoGradingRoutes(classes, onStateChanged));
   app.use('/api/questions', questionRoutes(questionBank, onQuestionsChanged));
+  app.use('/api/exams', examPdfRoutes(examBank));
   app.use('/api/exams', examRoutes(examBank, onExamsChanged));
   app.use('/api/exam-submissions', examSubmissionRoutes(examSubmissions, students, onStateChanged));
   app.use(errorHandler);

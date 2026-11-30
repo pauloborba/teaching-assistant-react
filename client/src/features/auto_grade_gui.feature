@@ -40,7 +40,7 @@ Feature: Automatic correction of exams (GUI)
       | 1    | Maria   | 100%  |
       | 2    | Pedro   | 87%   |
 
-  Scenario: Invalid answers are flagged, blank answers are not
+  Scenario: Invalid and blank answers are flagged
     Given the answer keys are:
       | exam | answers  |
       | 01   | 3, 9, 15 |
@@ -59,7 +59,7 @@ Feature: Automatic correction of exams (GUI)
       | 3    | Ana     | 0%    |
     And the details of "Pedro" show invalid answers in questions "2, 3"
     And "Maria" has no alerts
-    And "Ana" has no alerts
+    And the details of "Ana" show invalid answers in questions "1, 2, 3"
 
   Scenario: Responses from students not enrolled in the class are ignored and flagged
     Given the answer keys are:

@@ -65,3 +65,27 @@ function errorMessageOf(body: unknown, response: Response, failureMessage: strin
   const error = (body as { error?: unknown } | undefined)?.error;
   return typeof error === 'string' ? error : `${failureMessage}: ${response.statusText}`;
 }
+
+/** A file received from the server, with the metadata carried in the response headers. */
+export interface ReceivedFile {
+  blob: Blob;
+  fileName?: string;
+  /** Message of the X-Warning header (decoded), if the server sent one. */
+  warning?: string;
+}
+
+/** POST a JSON body and receive a file (e.g. a ZIP archive) in return. */
+export async function postJsonForFile(path: string, body: unknown, failureMessage: string): Promise<ReceivedFile> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) {
+    const errorBody = await jsonBodyOf(response);
+    throw new ApiError(response.status, errorMessageOf(errorBody, response, failureMessage), errorBody);
+  }
+  const warning = response.headers.get('X-Warning');
+  const fileName = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') || '')?.[1];
+  return { blob: await response.blob(), fileName, warning: warning ? decodeURIComponent(warning) : undefined };
+}

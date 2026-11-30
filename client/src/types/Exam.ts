@@ -19,3 +19,17 @@ export interface ExamDetail extends Exam {
     subjects: string[];
 }
 
+// Dados informados pelo professor para gerar os PDFs de uma prova cadastrada
+export interface GenerateExamPdfsRequest {
+    evaluationType: string;
+    evaluationDate: string;
+    studentCount: number;
+}
+
+// Arquivo compactado produzido pelo servidor
+export interface GeneratedPdfPackage {
+    blob: Blob;
+    fileName: string;
+    // Presente quando o arquivo foi gerado com ressalva (ex.: provas repetidas)
+    warning?: string;
+}

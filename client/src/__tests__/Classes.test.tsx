@@ -51,7 +51,7 @@ describe('Classes', () => {
     await user.selectOptions(screen.getByLabelText('Semester:'), '2');
     await user.click(screen.getByRole('button', { name: 'Add Class' }));
     await waitFor(() => expect(callbacks.onClassAdded).toHaveBeenCalled());
-    expect(classService.addClass).toHaveBeenCalledWith({ topic: 'Databases', semester: 2, year: 2024 });
+    expect(classService.addClass).toHaveBeenCalledWith({ topic: 'Databases', semester: 2, year: 2024, gradeType: 'concept', goals: [] });
     expect((screen.getByLabelText('Topic:') as HTMLInputElement).value).toBe('');
     expect((screen.getByLabelText('Semester:') as HTMLSelectElement).value).toBe('1');
   });
@@ -84,7 +84,9 @@ describe('Classes', () => {
     await user.selectOptions(screen.getByLabelText('Semester:'), '2');
     await user.click(screen.getByRole('button', { name: 'Update Class' }));
     await waitFor(() => expect(callbacks.onClassUpdated).toHaveBeenCalled());
-    expect(classService.updateClass).toHaveBeenCalledWith('Software Engineering-2025-1', { topic: 'Software Engineering', semester: 2, year: 2025 });
+    expect(classService.updateClass).toHaveBeenCalledWith('Software Engineering-2025-1', {
+      topic: 'Software Engineering', semester: 2, year: 2025, gradeType: 'concept', goals: softwareEngineering.goals
+    });
     expect(screen.getByRole('heading', { name: 'Add New Class' })).toBeInTheDocument();
 
     await user.click(screen.getAllByRole('button', { name: 'Edit' })[1]);

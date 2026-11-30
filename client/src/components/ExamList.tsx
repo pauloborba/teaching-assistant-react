@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom';
 
 import { Exam, ExamDetail } from '../types/Exam';
 import { examService } from '../services/ExamService';
+import ExamPdfDialog from './ExamPdfDialog';
 import './ExamList.css';
 
 const ExamList: React.FC = () => {
   const [exams, setExams] = useState<Exam[]>([]);
   const [selectedExam, setSelectedExam] = useState<ExamDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pdfExam, setPdfExam] = useState<Exam | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [error, setError] = useState('');
 
@@ -253,14 +255,24 @@ const ExamList: React.FC = () => {
                   <strong>{exam.name}</strong>
                   <p>{exam.questionCodes.length} questão(ões)</p>
                 </div>
-                <button
-                  className="exl-view-button"
-                  type="button"
-                  disabled={loadingDetail}
-                  onClick={event => handleViewExam(exam.code, event.currentTarget)}
-                >
-                  Visualizar prova
-                </button>
+                <div className="exl-exam-actions">
+                  <button
+                    className="exl-view-button"
+                    type="button"
+                    disabled={loadingDetail}
+                    onClick={event => handleViewExam(exam.code, event.currentTarget)}
+                  >
+                    Visualizar prova
+                  </button>
+                  <button
+                    className="exl-view-button exl-pdf-button"
+                    type="button"
+                    data-testid={`gerar-pdf-${exam.code}`}
+                    onClick={() => setPdfExam(exam)}
+                  >
+                    Gerar PDF
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -269,6 +281,7 @@ const ExamList: React.FC = () => {
         {loadingDetail && <p className="exl-loading-detail">Carregando detalhes...</p>}
       </section>
       {modal}
+      {pdfExam && <ExamPdfDialog exam={pdfExam} onClose={() => setPdfExam(null)} />}
     </>
   );
 };

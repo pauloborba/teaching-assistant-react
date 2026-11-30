@@ -6,6 +6,14 @@ export interface Alternative {
     isTrue: boolean
 }
 
+/** Plain-object form of a Question (what toJSON returns). */
+export interface QuestionData {
+    code: string;
+    subject: string;
+    statement: string;
+    alternatives: Alternative[];
+}
+
 export class Question {
     readonly code: string;
     readonly subject: string;
@@ -54,7 +62,7 @@ export class Question {
         return this._alternatives.map(a => ({ ...a }));
     }
 
-    toJSON() {
+    toJSON(): QuestionData {
         return {
             code: this.code,
             subject: this.subject,
