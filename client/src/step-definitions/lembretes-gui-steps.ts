@@ -118,8 +118,9 @@ async function preencher(seletor: string, valor: string, indiceDaLinha?: number)
 
   await elemento.evaluate((campo, texto) => {
     // Preserva o setter e os eventos que o React usa para detectar a edição.
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
-      ?.set?.call(campo, texto);
+    const propriedadeValor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    const definirValor = propriedadeValor?.set;
+    definirValor?.call(campo, texto);
     campo.dispatchEvent(new Event('input', { bubbles: true }));
     campo.dispatchEvent(new Event('change', { bubbles: true }));
   }, valor);
