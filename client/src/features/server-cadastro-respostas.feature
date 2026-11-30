@@ -1,4 +1,4 @@
-@service
+@service @exam_submissions
 Feature: Cadastro de respostas da prova (Serviço)
   Como um sistema cliente
   Eu quero registrar e consultar as respostas de prova de estudantes cadastrados via API

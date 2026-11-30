@@ -57,13 +57,13 @@ async function expectStored(cpf: string, exam: string, tipoProva: string, sums: 
   expect(formatSums(stored.questions)).toBe(sums);
 }
 
-Before({ tags: '@service' }, function () {
+Before({ tags: '@exam_submissions' }, function () {
   touchedStudents = [];
   touchedSubmissions = [];
 });
 
 // Leaves the server's data as it found it, even when a scenario fails
-After({ tags: '@service' }, async function () {
+After({ tags: '@exam_submissions' }, async function () {
   for (const { cpf, exam } of touchedSubmissions) {
     await fetch(submissionUrl(cpf, exam), { method: 'DELETE' }).catch(() => undefined);
   }

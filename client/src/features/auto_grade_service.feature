@@ -1,4 +1,4 @@
-@service
+@service @auto_grading
 Feature: Automatic correction service
   As a Professor
   I want the answer keys and the students' responses to be corrected automatically

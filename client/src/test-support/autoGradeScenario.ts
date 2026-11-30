@@ -33,7 +33,8 @@ const newState = (): ScenarioState => ({ alternatives: 5, cpfByName: new Map(), 
 export const scenario: ScenarioState = newState();
 
 export const resetScenario = (): void => {
-  Object.assign(scenario, newState());
+    delete scenario.classId;
+    Object.assign(scenario, newState());
 };
 
 /** The CPF of a student of the class or, for someone not enrolled, a CPF no student of the class has. */

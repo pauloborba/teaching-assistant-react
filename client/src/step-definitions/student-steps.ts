@@ -57,20 +57,36 @@ const deleteStudentIfListed = async (cpf: string): Promise<void> => {
 };
 
 /** The row of the test student, failing the step when it is not listed. */
+
 const requireTestStudentRow = async (): Promise<ElementHandle<Element>> => {
-  // Wait for the student list to update
-  await page.waitForSelector('.students-list table', { timeout: 10000 });
+  await page.waitForFunction(
+    (cpf, formattedCPF) =>
+      Array.from(
+        document.querySelectorAll('[data-testid="student-cpf"]')
+      ).some(cell =>
+        cell.textContent?.trim() === cpf ||
+        cell.textContent?.trim() === formattedCPF
+      ),
+    { timeout: 10000 },
+    testStudentCPF,
+    formatCPF(testStudentCPF)
+  );
+
   const row = await findStudentRow(testStudentCPF);
+
   expect(row).toBeTruthy();
+
   return row!;
 };
 
+
 // The browser was opened by the hook in test-support/browser.ts
-Before({ tags: '@gui' }, function () {
-  page = currentPage();
+Before({ tags: '@gui and @students' }, function () {
+    testStudentCPF = '';
+    page = currentPage();
 });
 
-After({ tags: '@gui' }, async function () {
+After({ tags: '@gui and @students' }, async function () {
   // Clean up test student if it exists by using the GUI delete function
   if (testStudentCPF) {
     try {
@@ -146,14 +162,30 @@ When('I provide the student information:', async function (dataTable: DataTable)
 });
 
 When('I send the student information', async function () {
-  // Click the submit button using semantic test ID
-  const submitButton = await page.$('[data-testid="submit-student-button"]');
-  expect(submitButton).toBeTruthy();
-  
-  await submitButton?.click();
-  
-  // Wait for the information to be processed and student to appear
-  await new Promise(resolve => setTimeout(resolve, 2000));
+  const selector = '[data-testid="submit-student-button"]';
+
+  await page.waitForSelector(selector, {
+    visible: true,
+    timeout: 5000
+  });
+
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      response =>
+        new URL(response.url()).pathname === '/api/students' &&
+        response.request().method() === 'POST',
+      { timeout: 10000 }
+    ),
+
+    page.click(selector)
+  ]);
+
+  console.log(
+    '[STUDENTS GUI] HTTP status:',
+    response.status()
+  );
+
+  expect(response.status()).toBe(201);
 });
 
 Then('I should see {string} in the student list', async function (studentName: string) {

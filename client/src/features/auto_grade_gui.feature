@@ -1,4 +1,4 @@
-@gui
+@gui @auto_grading
 Feature: Automatic correction of exams (GUI)
   As a Professor
   I want to upload the answer keys and the students' responses

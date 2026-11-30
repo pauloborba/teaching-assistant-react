@@ -1,35 +1,72 @@
-// The step definitions are TypeScript, compiled on the fly by ts-node. They
-// must be compiled with tsconfig.test.json: it emits CommonJS, whereas the
-// application's tsconfig.json emits ES modules, whose resolution does not
-// know the .ts extension and so cannot import the project's own modules.
-process.env.TS_NODE_PROJECT = process.env.TS_NODE_PROJECT || 'tsconfig.test.json';
+
+process.env.TS_NODE_PROJECT =
+    process.env.TS_NODE_PROJECT || 'tsconfig.test.json';
+
+const common = {
+    requireModule: ['ts-node/register'],
+
+    require: [
+        'src/step-definitions/**/*.ts'
+    ],
+
+    formatOptions: {
+        snippetInterface: 'async-await'
+    },
+
+    format: [
+        'progress-bar',
+        'json:reports/cucumber_report.json',
+        'html:reports/cucumber_report.html'
+    ]
+};
+
+const guiFeatures = [
+    'src/features/student-management.feature',
+    'src/features/auto_grade_gui.feature'
+];
+
+const serviceFeatures = [
+    'src/features/server-student-management.feature',
+    'src/features/server-cadastro-respostas.feature',
+    'src/features/auto_grade_service.feature'
+];
 
 module.exports = {
-  default: {
-    require: [
-      'ts-node/register',
-      'src/step-definitions/**/*.ts'
-    ],
-    format: [
-      'progress-bar',
-      'json:reports/cucumber_report.json',
-      'html:reports/cucumber_report.html'
-    ],
-    formatOptions: {
-      snippetInterface: 'async-await'
+    default: {
+        ...common,
+        paths: [...guiFeatures, ...serviceFeatures]
     },
-    paths: ['src/features/**/*.feature'],
-    requireModule: ['ts-node/register']
-  },
-  // Only the service scenarios of "Cadastro de respostas da prova":
-  //   npx cucumber-js --config cucumber.js --profile respostas
-  // (needs the server on port 3005; use it while some .feature file of the
-  // other features is not valid Gherkin and stops the default profile)
-  respostas: {
-    require: ['ts-node/register', 'src/step-definitions/**/*.ts'],
-    format: ['progress-bar'],
-    formatOptions: { snippetInterface: 'async-await' },
-    paths: ['src/features/server-cadastro-respostas.feature'],
-    requireModule: ['ts-node/register']
-  }
+
+    gui: {
+        ...common,
+        paths: guiFeatures
+    },
+
+    service: {
+        ...common,
+        paths: serviceFeatures
+    },
+
+    estudantes: {
+        ...common,
+        paths: [
+            'src/features/student-management.feature',
+            'src/features/server-student-management.feature'
+        ]
+    },
+
+    correcao: {
+        ...common,
+        paths: [
+            'src/features/auto_grade_gui.feature',
+            'src/features/auto_grade_service.feature'
+        ]
+    },
+
+    respostas: {
+        ...common,
+        paths: [
+            'src/features/server-cadastro-respostas.feature'
+        ]
+    }
 };

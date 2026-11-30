@@ -9,11 +9,11 @@ import { createClassWithStudents, enrollments, removeScenarioData, resetScenario
  * at the end.
  */
 
-Before({ tags: '@gui or @service' }, function () {
+Before({ tags: '@auto_grading' }, function () {
   resetScenario();
 });
 
-After({ tags: '@gui or @service' }, async function () {
+After({ tags: '@auto_grading' }, async function () {
   await removeScenarioData();
 });
 

@@ -32,11 +32,11 @@ const INPUT_OF: Record<SpreadsheetName, string> = {
   responses: 'responses-upload'
 };
 
-Before({ tags: '@gui' }, function () {
+Before({ tags: '@gui and @auto_grading' }, function () {
   problems = {};
 });
 
-After({ tags: '@gui' }, function () {
+After({ tags: '@gui and @auto_grading' }, function () {
   if (sheetsFolder) {
     fs.rmSync(sheetsFolder, { recursive: true, force: true });
     sheetsFolder = undefined;
