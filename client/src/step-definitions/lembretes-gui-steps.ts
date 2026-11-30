@@ -68,6 +68,10 @@ function naConfiguracao(seletor: string): string {
   return `${SELETORES.configuracaoPagina} ${seletor}`;
 }
 
+// O formulário e a lista salva usam a mesma ordem, com índices a partir de zero.
+const indicesDosLembretes = { primeiro: 0, segundo: 1, terceiro: 2 };
+type OrdemLembrete = keyof typeof indicesDosLembretes;
+
 let pasta: string | undefined;
 let servidor: Server | undefined;
 let navegador: Browser | undefined;
@@ -175,6 +179,40 @@ async function prepararLembretes(nome: string, datas: string[]): Promise<void> {
   turma.anterior = await resposta.json();
 }
 
+/** Prepara um lembrete já enviado e os pendentes diretamente no domínio da API isolada. */
+async function prepararLembretesComEnvio(
+  nome: string,
+  dataEnviada: string,
+  datasPendentes: string[]
+): Promise<void> {
+  const turma = obterTurmaDoCenario(nome);
+
+  // Usa o servidor isolado do cenário para preparar um envio que já ocorreu.
+  const { classes } = require('../../../server/src/server') as { classes: ClassesDaApiDeTeste };
+  const turmaNoServidor = classes.findClassById(turma.id);
+  assert(turmaNoServidor, `Turma não encontrada no servidor de teste: ${nome}`);
+
+  const configuracao = turmaNoServidor.obterConfiguracaoLembretes();
+  const registros = [
+    { dataLocal: dataEnviada, estado: 'Enviado' as const },
+    ...datasPendentes.map(dataLocal => ({ dataLocal, estado: 'Não enviado' as const }))
+  ];
+
+  registros.forEach(({ dataLocal, estado }, indice) => {
+    const instante = new Date(dataParaCampo(dataLocal)).toISOString();
+    configuracao.add(new Lembrete({
+      id: `lembrete-existente-${indice + 1}`,
+      data: instante.slice(0, 10),
+      horario: instante.slice(11, 16),
+      estado
+    }));
+  });
+
+  // Guarda os registros iniciais para a comparação pela API no Then.
+  const resposta = await requisitar('GET', turma.rota, 200);
+  turma.anterior = await resposta.json();
+}
+
 /** Inicia uma API própria para cada cenário, com o arquivo de dados em uma pasta isolada. */
 Before({ tags, timeout: 30_000 }, async function () {
   turmasDoCenario.clear();
@@ -223,6 +261,7 @@ After({ tags, timeout: 30_000 }, async function () {
   }
 });
 
+// Given — preparação do cenário
 Given('a data atual é {string}', { timeout: 30_000 }, async function (data: string) {
   const agora = new Date(dataParaCampo(data));
   assert.equal(Intl.DateTimeFormat().resolvedOptions().timeZone, fuso);
@@ -285,18 +324,40 @@ Given(
 
 Given('a turma {string} também está cadastrada', cadastrarTurmaDoCenario);
 
-Given('a turma {string} não possui lembretes configurados', async (turma: string) => {
-  const { rota } = obterTurmaDoCenario(turma);
-  const resposta = await requisitar('GET', rota, 200);
-  assert.deepEqual((await resposta.json()).lembretes, []);
-});
-
 Given('o prazo acadêmico da turma {string} é {string}', async (turma: string, data: string) => {
   const { ano, semestre } = obterTurmaDoCenario(turma);
   const prazoAcademico = new Date(dataParaCampo(data)).toISOString();
   await requisitar('PUT', `/api/periodos-academicos/${ano}/${semestre}`, 200, { prazoAcademico });
 });
 
+Given('a turma {string} não possui lembretes configurados', async (turma: string) => {
+  const { rota } = obterTurmaDoCenario(turma);
+  const resposta = await requisitar('GET', rota, 200);
+  assert.deepEqual((await resposta.json()).lembretes, []);
+});
+
+Given('a turma {string} possui um lembrete não enviado para {string}',
+  (turma: string, data: string) => prepararLembretes(turma, [data])
+);
+
+Given('a turma {string} possui dois lembretes não enviados para {string} e {string}',
+  (turma: string, primeiraData: string, segundaData: string) =>
+    prepararLembretes(turma, [primeiraData, segundaData])
+);
+
+Given(
+  'a turma {string} possui um lembrete enviado em {string} e dois não enviados para {string} e {string}',
+  (nome: string, dataEnviada: string, primeiraPendente: string, segundaPendente: string) =>
+    prepararLembretesComEnvio(nome, dataEnviada, [primeiraPendente, segundaPendente])
+);
+
+Given(
+  'a turma {string} possui um lembrete enviado em {string} e um não enviado para {string}',
+  (nome: string, dataEnviada: string, dataPendente: string) =>
+    prepararLembretesComEnvio(nome, dataEnviada, [dataPendente])
+);
+
+// When — ações no formulário
 When('{string} acessa a tela {string} da turma {string}',
   async (_professor: string, tela: string, turma: string) => {
     assert.equal(turma, turmaSelecionada);
@@ -339,19 +400,24 @@ When('marca o lembrete de {string} para remoção', async (data: string) => {
   await botao.click();
 });
 
-// O formulário e a lista salva usam a mesma ordem, com índices a partir de zero.
-const indicesDosLembretes = { primeiro: 0, segundo: 1, terceiro: 2 };
-type OrdemLembrete = keyof typeof indicesDosLembretes;
-
 When(/^define o (primeiro|segundo|terceiro) lembrete para "([^"]+)"$/,
   (ordem: OrdemLembrete, data: string) =>
     preencher(SELETORES.lembreteData, dataParaCampo(data), indicesDosLembretes[ordem])
 );
 
+When('deixa o terceiro lembrete sem data e horário', async () => {
+  await pagina.waitForFunction((linhas, campo, indice) =>
+    document.querySelectorAll(linhas)[indice]
+      ?.querySelector<HTMLInputElement>(campo)?.value === '',
+  {}, naConfiguracao(SELETORES.lembreteLinha), SELETORES.lembreteData, indicesDosLembretes.terceiro);
+  // Só passa quando o terceiro campo existe e está vazio.
+});
+
 When('salva a configuração', () =>
   clicar(naConfiguracao(SELETORES.salvarConfiguracao))
 );
 
+// Then — verificações da tela e da configuração gravada
 Then('{string} permanece na tela {string} da turma {string}',
   async (_professor: string, tela: string, turma: string) => {
     await conferirTexto(naConfiguracao(SELETORES.configuracaoTitulo), tela);
@@ -361,6 +427,10 @@ Then('{string} permanece na tela {string} da turma {string}',
 
 Then('a tela apresenta a confirmação {string}', (mensagem: string) =>
   conferirTexto(naConfiguracao(SELETORES.mensagemSucesso), mensagem)
+);
+
+Then('a tela apresenta o erro {string}', (mensagem: string) =>
+  conferirTexto(naConfiguracao(SELETORES.mensagemErro), mensagem)
 );
 
 Then('a quantidade de lembretes configurados é {string}', (quantidade: string) =>
@@ -375,80 +445,6 @@ Then(/^o (primeiro|segundo|terceiro) lembrete está programado para "([^"]+)"$/,
 Then('o prazo acadêmico apresentado é {string}', (prazo: string) =>
   conferirTexto(naConfiguracao(SELETORES.prazoAcademico), prazo)
 );
-
-Given('a turma {string} possui um lembrete não enviado para {string}',
-  (turma: string, data: string) => prepararLembretes(turma, [data])
-);
-
-Given('a turma {string} possui dois lembretes não enviados para {string} e {string}',
-  (turma: string, primeiraData: string, segundaData: string) =>
-    prepararLembretes(turma, [primeiraData, segundaData])
-);
-
-/** Prepara um lembrete já enviado e os pendentes diretamente no domínio da API isolada. */
-async function prepararLembretesComEnvio(
-  nome: string,
-  dataEnviada: string,
-  datasPendentes: string[]
-): Promise<void> {
-  const turma = obterTurmaDoCenario(nome);
-
-  // Usa o servidor isolado do cenário para preparar um envio que já ocorreu.
-  const { classes } = require('../../../server/src/server') as { classes: ClassesDaApiDeTeste };
-  const turmaNoServidor = classes.findClassById(turma.id);
-  assert(turmaNoServidor, `Turma não encontrada no servidor de teste: ${nome}`);
-
-  const configuracao = turmaNoServidor.obterConfiguracaoLembretes();
-  const registros = [
-    { dataLocal: dataEnviada, estado: 'Enviado' as const },
-    ...datasPendentes.map(dataLocal => ({ dataLocal, estado: 'Não enviado' as const }))
-  ];
-
-  registros.forEach(({ dataLocal, estado }, indice) => {
-    const instante = new Date(dataParaCampo(dataLocal)).toISOString();
-    configuracao.add(new Lembrete({
-      id: `lembrete-existente-${indice + 1}`,
-      data: instante.slice(0, 10),
-      horario: instante.slice(11, 16),
-      estado
-    }));
-  });
-
-  // Guarda os registros iniciais para a comparação pela API no Then.
-  const resposta = await requisitar('GET', turma.rota, 200);
-  turma.anterior = await resposta.json();
-}
-
-Given(
-  'a turma {string} possui um lembrete enviado em {string} e dois não enviados para {string} e {string}',
-  (nome: string, dataEnviada: string, primeiraPendente: string, segundaPendente: string) =>
-    prepararLembretesComEnvio(nome, dataEnviada, [primeiraPendente, segundaPendente])
-);
-
-Given(
-  'a turma {string} possui um lembrete enviado em {string} e um não enviado para {string}',
-  (nome: string, dataEnviada: string, dataPendente: string) =>
-    prepararLembretesComEnvio(nome, dataEnviada, [dataPendente])
-);
-
-When('deixa o terceiro lembrete sem data e horário', async () => {
-  await pagina.waitForFunction((linhas, campo, indice) =>
-    document.querySelectorAll(linhas)[indice]
-      ?.querySelector<HTMLInputElement>(campo)?.value === '',
-  {}, naConfiguracao(SELETORES.lembreteLinha), SELETORES.lembreteData, indicesDosLembretes.terceiro);
-  // Só passa quando o terceiro campo existe e está vazio.
-});
-
-Then('a tela apresenta o erro {string}', (mensagem: string) =>
-  conferirTexto(naConfiguracao(SELETORES.mensagemErro), mensagem)
-);
-
-Then('a configuração gravada permanece igual à anterior', async () => {
-  const { rota, anterior } = obterTurmaDoCenario(turmaSelecionada);
-  assert(anterior);
-  const resposta = await requisitar('GET', rota, 200);
-  assert.deepEqual(await resposta.json(), anterior);
-});
 
 Then('o lembrete de {string} aparece como {string} com a edição bloqueada',
   async (data: string, estado: string) => {
@@ -473,6 +469,13 @@ Then('o lembrete pendente de {string} continua editável', async (data: string) 
     ),
   {}, naConfiguracao(SELETORES.lembreteLinha), SELETORES.lembreteData, dataParaCampo(data));
   // A data esperada precisa estar em um campo habilitado.
+});
+
+Then('a configuração gravada permanece igual à anterior', async () => {
+  const { rota, anterior } = obterTurmaDoCenario(turmaSelecionada);
+  assert(anterior);
+  const resposta = await requisitar('GET', rota, 200);
+  assert.deepEqual(await resposta.json(), anterior);
 });
 
 Then(
