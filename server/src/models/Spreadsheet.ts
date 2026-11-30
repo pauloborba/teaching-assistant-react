@@ -148,6 +148,8 @@ export function readResponses(rows: string[][]): StudentResponseEntry[] {
     studentId: row[studentColumn] ?? '',
     studentName: nameColumn >= 0 ? (row[nameColumn] ?? '').trim() : '',
     examNumber: row[examColumn] ?? '',
-    answers: answerColumns.map(column => row[column])
+    // A row shorter than the header has fewer answers (it is not padded), so that
+    // the missing ones are reported as a count mismatch instead of as blank answers
+    answers: answerColumns.filter(column => column < row.length).map(column => row[column])
   }));
 }

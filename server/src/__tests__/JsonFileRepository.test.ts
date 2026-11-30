@@ -7,6 +7,7 @@ import { Classes } from '../models/Classes';
 import { Student } from '../models/Student';
 import { Class } from '../models/Class';
 import { DEFAULT_AVERAGE_CALCULATION_SPECIFICATION } from '../models/AverageCalculationSpecification';
+import { DEFAULT_EVALUATION_GOALS } from '../models/Evaluation';
 
 describe('JsonFileRepository', () => {
   let directory: string;
@@ -28,7 +29,7 @@ describe('JsonFileRepository', () => {
     const classes = new Classes();
     const ana = students.addStudent(new Student('Ana Lima', '123.456.789-01', 'ana@cin.ufpe.br'));
     students.addStudent(new Student('Bruno Melo', '987.654.321-00', 'bruno@cin.ufpe.br'));
-    const se = classes.addClass(new Class('Software Engineering', 1, 2025, DEFAULT_AVERAGE_CALCULATION_SPECIFICATION));
+    const se = classes.addClass(new Class('Software Engineering', 1, 2025, 'concept', [...DEFAULT_EVALUATION_GOALS], DEFAULT_AVERAGE_CALCULATION_SPECIFICATION));
     const enrollment = se.addEnrollment(ana);
     enrollment.addOrUpdateEvaluation('Design', 'MA');
     enrollment.setAverageBeforeFinalExam(8.5);
@@ -56,6 +57,8 @@ describe('JsonFileRepository', () => {
         topic: 'Software Engineering',
         semester: 1,
         year: 2025,
+        gradeType: 'concept',
+        goals: [...DEFAULT_EVALUATION_GOALS],
         averageCalculationSpecification: DEFAULT_AVERAGE_CALCULATION_SPECIFICATION.toJSON(),
         enrollments: [{
           studentCPF: '12345678901',

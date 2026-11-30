@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ExamList from '../components/ExamList';
 import { examService } from '../services/ExamService';
@@ -32,7 +32,7 @@ const fillEvaluation = async (user: User, type: string, date: string, count: str
   if (count) await user.type(screen.getByLabelText('Quantidade de Alunos:'), count);
 };
 
-const clickGenerate = (user: User) => user.click(screen.getByRole('button', { name: 'Gerar PDF' }));
+const clickGenerate = (user: User) => user.click(within(screen.getByTestId('exam-pdf-dialog')).getByRole('button', { name: 'Gerar PDF' }));
 
 describe('Botão Gerar PDF (Provas criadas)', () => {
   beforeEach(() => {
