@@ -2,11 +2,21 @@ import { Given, When, Then, After } from "@badeball/cypress-cucumber-preprocesso
 
 const SERVER = "http://localhost:3005";
 
-// Aluno usado para cadastrar os resultados das turmas
+// Pelo contrato de roteiros, os resultados vêm das respostas corrigidas dos alunos.
+// Para "a turma X tem, no Roteiro R, média de acertos A, média de erros E e tempo T", o teste:
+//   1. cadastra as questões e o roteiro R da turma X pelas rotas do cadastro de roteiros;
+//   2. grava as respostas de um aluno com A notas 10 e E notas 0, enviadas T dias depois da abertura
+//      (rota de apoio aos testes do relatório, porque "Corrigir roteiros" ainda não existe).
+const ABERTURA = "2026-11-01T00:00:00.000Z";
+const PRAZO = "2026-12-31T23:59:00.000Z";
+
+// Aluno usado para responder os roteiros
 const ALUNO = { name: "Aluno Teste Cypress", cpf: "999.888.777-55", email: "aluno.cypress@teste.com" };
 
-// Turmas criadas no cenário, para apagar no final
+// O que o cenário criou, para apagar no final
 let turmasCriadas: string[] = [];
+let roteirosCriados: string[] = [];
+let questoesCriadas: string[] = [];
 
 // "ESS - 2026.2" -> { topic: "ESS", year: 2026, semester: 2 }
 const dadosDaTurma = (nome: string) => {
@@ -31,24 +41,54 @@ const criarTurma = (nome: string) => {
   turmasCriadas.push(nome);
 };
 
+// Cadastra as questões e o roteiro da turma; devolve (via alias) o id do roteiro
+const criarRoteiro = (turma: string, titulo: string, totalQuestoes: number) => {
+  const questaoIds: string[] = [];
+  for (let i = 1; i <= totalQuestoes; i++) {
+    cy.request("POST", `${SERVER}/api/questoes`, {
+      titulo: `${titulo} (${idDaTurma(turma)}) - questão ${i}`, enunciado: `Questão ${i}`, tipo: "texto",
+    }).then((resposta) => {
+      questaoIds.push(resposta.body.id);
+      questoesCriadas.push(resposta.body.id);
+    });
+  }
+  return cy.then(() =>
+    cy.request("POST", `${SERVER}/api/roteiros`, {
+      titulo, dataAbertura: ABERTURA, prazoEntrega: PRAZO, questaoIds, turmaIds: [idDaTurma(turma)],
+    })
+  ).then((resposta) => {
+    roteirosCriados.push(resposta.body.id);
+    return resposta.body.id as string;
+  });
+};
+
 // Preenche o formulário, clica em "Gerar relatório" e espera a resposta do servidor
 const pedirRelatorio = (roteiro: string, turmaAtual: string, passadas: string[]) => {
   cy.intercept("GET", "**/api/relatorio-roteiro*").as("relatorio");
-  cy.get("#turma-atual").should("contain", turmaAtual).select(turmaAtual);
-  cy.get("#roteiro").clear().type(roteiro);
+  cy.get("#turma-atual").should("contain", turmaAtual).select(idDaTurma(turmaAtual));
+  cy.get("#roteiro").should("contain", roteiro).select(roteiro); // lista com os roteiros da turma atual
   passadas.forEach((passada) => {
-    cy.contains(".turma-passada", passada).find("input").check();
+    cy.get(`[data-testid="passada-${idDaTurma(passada)}"]`).check();
   });
   cy.get('[data-testid="gerar-relatorio"]').click();
   cy.wait("@relatorio");
 };
 
 After(() => {
+  roteirosCriados.forEach((id) => {
+    cy.request({ method: "DELETE", url: `${SERVER}/api/relatorio-roteiro/teste/respostas-corrigidas/${id}`, failOnStatusCode: false });
+    cy.request({ method: "DELETE", url: `${SERVER}/api/roteiros/${id}`, failOnStatusCode: false });
+  });
+  questoesCriadas.forEach((id) => {
+    cy.request({ method: "DELETE", url: `${SERVER}/api/questoes/${id}`, failOnStatusCode: false });
+  });
   turmasCriadas.forEach((nome) => {
     cy.request({ method: "DELETE", url: `${SERVER}/api/classes/${idDaTurma(nome)}`, failOnStatusCode: false });
   });
-  turmasCriadas = [];
   cy.request({ method: "DELETE", url: `${SERVER}/api/students/${ALUNO.cpf}`, failOnStatusCode: false });
+  turmasCriadas = [];
+  roteirosCriados = [];
+  questoesCriadas = [];
 });
 
 // ---------- Given ----------
@@ -56,18 +96,24 @@ After(() => {
 Given(
   "a turma {string} tem, no {string}, média de acertos {string}, média de erros {string} e tempo de entrega médio de {string}",
   (turma: string, roteiro: string, acertos: string, erros: string, tempo: string) => {
+    const totalAcertos = numero(acertos);
+    const totalErros = numero(erros);
     criarTurma(turma);
-    cy.request("POST", `${SERVER}/api/classes/${idDaTurma(turma)}/roteiros/${encodeURIComponent(roteiro)}/respostas`, {
-      studentCPF: ALUNO.cpf,
-      acertos: numero(acertos),
-      erros: numero(erros),
-      tempoEntrega: numero(tempo),
+    criarRoteiro(turma, roteiro, totalAcertos + totalErros).then((roteiroId) => {
+      cy.request("POST", `${SERVER}/api/relatorio-roteiro/teste/respostas-corrigidas`, {
+        roteiroId,
+        studentCPF: ALUNO.cpf,
+        turmaId: idDaTurma(turma),
+        notas: [...Array(totalAcertos).fill(10), ...Array(totalErros).fill(0)],
+        diasAteEnvio: numero(tempo),
+      });
     });
   }
 );
 
-Given("a turma {string} não tem resultados no {string}", (turma: string, _roteiro: string) => {
-  criarTurma(turma); // a turma existe, mas sem resultados
+Given("a turma {string} não tem resultados no {string}", (turma: string, roteiro: string) => {
+  criarTurma(turma);
+  criarRoteiro(turma, roteiro, 1); // o roteiro existe na turma, mas sem respostas corrigidas
 });
 
 Given("nenhuma turma passada tem resultados no {string}", (_roteiro: string) => {
@@ -75,8 +121,10 @@ Given("nenhuma turma passada tem resultados no {string}", (_roteiro: string) => 
 });
 
 Given("eu estou na página {string}", (pagina: string) => {
+  // O relatório fica na aba "Roteiros", sub-aba "Relatório de desempenho"
   cy.visit("/");
-  cy.get('[data-testid="relatorio-roteiro-tab"]').click();
+  cy.get('[data-testid="roteiros-tab"]').click();
+  cy.get('[data-testid="roteiros-subaba-desempenho"]').click();
   cy.get('[data-testid="titulo-pagina"]').should("have.text", pagina);
 });
 

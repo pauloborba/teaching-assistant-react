@@ -60,14 +60,21 @@ async function escolherTurmaAtual(turmaAtual: string) {
   await page.select('#turma-atual', turmaAtualId);
 }
 
+// Escolhe o roteiro na lista de roteiros da turma atual (espera a opção aparecer)
+async function escolherRoteiro(roteiro: string) {
+  await page.waitForSelector(`#roteiro option[value="${roteiro}"]`);
+  await page.select('#roteiro', roteiro);
+}
+
 // Preenche o formulário e espera o resultado (linhas na tabela ou mensagem de erro)
 async function pedirRelatorio(roteiro: string, turmaAtual: string, passadas: string[]) {
   await escolherTurmaAtual(turmaAtual);
-  await page.click('#roteiro', { clickCount: 3 }); // seleciona o texto que já estiver no campo
-  await page.type('#roteiro', roteiro);
+  await escolherRoteiro(roteiro);
 
   for (const passada of passadas) {
-    await page.click(`[data-testid="passada-${parseTurma(passada).id}"]`);
+    const caixa = `[data-testid="passada-${parseTurma(passada).id}"]`;
+    await page.waitForSelector(caixa);
+    await page.click(caixa);
   }
 
   // Clica e espera a resposta do server, depois espera a página mostrar o resultado
@@ -96,9 +103,12 @@ Given('nenhuma turma passada tem resultados no {string}', async function (roteir
 });
 
 Given('eu estou na página {string}', TEMPO_LIMITE, async function (nomePagina: string) {
+  // O relatório fica na aba "Roteiros", sub-aba "Relatório de desempenho"
   await page.goto(baseUrl);
-  await page.waitForSelector('[data-testid="relatorio-roteiro-tab"]');
-  await page.click('[data-testid="relatorio-roteiro-tab"]');
+  await page.waitForSelector('[data-testid="roteiros-tab"]');
+  await page.click('[data-testid="roteiros-tab"]');
+  await page.waitForSelector('[data-testid="roteiros-subaba-desempenho"]');
+  await page.click('[data-testid="roteiros-subaba-desempenho"]');
   await page.waitForSelector('[data-testid="titulo-pagina"]');
   await verificarPagina(nomePagina);
 });
