@@ -1,0 +1,11 @@
+{
+  "students": [
+    {
+      "name": "API Test Student",
+      "cpf": "98765432100",
+      "email": "api.test@email.com"
+    }
+  ],
+  "classes": [],
+  "examSubmissions": []
+}

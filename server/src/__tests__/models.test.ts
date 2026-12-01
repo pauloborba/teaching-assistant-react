@@ -1,6 +1,6 @@
 import { Student } from '../models/Student';
 import { StudentSet } from '../models/StudentSet';
-import { Evaluation, EVALUATION_GOALS } from '../models/Evaluation';
+import { Evaluation, DEFAULT_EVALUATION_GOALS } from '../models/Evaluation';
 import { Enrollment } from '../models/Enrollment';
 import { Class } from '../models/Class';
 import { Classes } from '../models/Classes';
@@ -17,7 +17,7 @@ import {
 
 const ana = () => new Student('Ana Lima', '123.456.789-01', 'ana@cin.ufpe.br');
 const bruno = () => new Student('Bruno Melo', '987.654.321-00', 'bruno@cin.ufpe.br');
-const newClass = () => new Class('Software Engineering', 1, 2025, DEFAULT_AVERAGE_CALCULATION_SPECIFICATION);
+const newClass = () => new Class('Software Engineering', 1, 2025, 'concept', [...DEFAULT_EVALUATION_GOALS], DEFAULT_AVERAGE_CALCULATION_SPECIFICATION);
 
 describe('StudentSet', () => {
   let students: StudentSet;
@@ -81,7 +81,7 @@ describe('Evaluation', () => {
   });
 
   test('predefines the six evaluation goals', () => {
-    expect(EVALUATION_GOALS).toEqual([
+    expect(DEFAULT_EVALUATION_GOALS).toEqual([
       'Requirements', 'Configuration Management', 'Project Management', 'Design', 'Tests', 'Refactoring'
     ]);
   });
@@ -193,6 +193,8 @@ describe('Class', () => {
       topic: 'Software Engineering',
       semester: 1,
       year: 2025,
+      gradeType: 'concept',
+      goals: [...DEFAULT_EVALUATION_GOALS],
       averageCalculationSpecification: DEFAULT_AVERAGE_CALCULATION_SPECIFICATION.toJSON(),
       enrollments: [new Enrollment(ana()).toJSON()]
     });
@@ -200,14 +202,14 @@ describe('Class', () => {
 
   test('fromJSON resolves enrolled students from the given list', () => {
     const rebuilt = Class.fromJSON({
-      topic: 'SE', semester: 2, year: 2024,
+      topic: 'SE', semester: 2, year: 2024, gradeType: 'concept' as const, goals: [...DEFAULT_EVALUATION_GOALS],
       averageCalculationSpecification: DEFAULT_AVERAGE_CALCULATION_SPECIFICATION.toJSON(),
       enrollments: [{ student: { cpf: '12345678901' }, evaluations: [] }]
     }, [ana(), bruno()]);
     expect(rebuilt.getClassId()).toBe('SE-2024-2');
     expect(rebuilt.getEnrolledStudents().map(s => s.getName())).toEqual(['Ana Lima']);
     expect(() => Class.fromJSON({
-      topic: 'SE', semester: 2, year: 2024, averageCalculationSpecification: {},
+      topic: 'SE', semester: 2, year: 2024, gradeType: 'concept' as const, goals: [...DEFAULT_EVALUATION_GOALS], averageCalculationSpecification: {},
       enrollments: [{ student: { cpf: '00000000000' }, evaluations: [] }]
     }, [])).toThrow('Student with CPF 00000000000 not found');
   });
@@ -228,15 +230,15 @@ describe('Classes', () => {
 
   test('updateClassIdentification changes topic, semester and year, keeping ids unique', () => {
     const se = classes.addClass(newClass());
-    classes.addClass(new Class('Databases', 2, 2024, DEFAULT_AVERAGE_CALCULATION_SPECIFICATION));
-    expect(classes.updateClassIdentification('Software Engineering-2025-1', 'SE', 2, 2026)).toBe(se);
+    classes.addClass(new Class('Databases', 2, 2024, 'concept', [...DEFAULT_EVALUATION_GOALS], DEFAULT_AVERAGE_CALCULATION_SPECIFICATION));
+    expect(classes.updateClassIdentification('Software Engineering-2025-1', 'SE', 2, 2026, 'concept', [...DEFAULT_EVALUATION_GOALS])).toBe(se);
     expect(se.getClassId()).toBe('SE-2026-2');
     // same identification as itself is allowed
-    classes.updateClassIdentification('SE-2026-2', 'SE', 2, 2026);
-    expect(() => classes.updateClassIdentification('SE-2026-2', 'Databases', 2, 2024))
+    classes.updateClassIdentification('SE-2026-2', 'SE', 2, 2026, 'concept', [...DEFAULT_EVALUATION_GOALS]);
+    expect(() => classes.updateClassIdentification('SE-2026-2', 'Databases', 2, 2024, 'concept', [...DEFAULT_EVALUATION_GOALS]))
       .toThrow('Class with same topic, year, and semester already exists');
     expect(se.getClassId()).toBe('SE-2026-2');
-    expect(() => classes.updateClassIdentification('Nope-1-1', 'X', 1, 2000)).toThrow('Class not found');
+    expect(() => classes.updateClassIdentification('Nope-1-1', 'X', 1, 2000, 'concept', [...DEFAULT_EVALUATION_GOALS])).toThrow('Class not found');
   });
 
   test('getAllClasses returns a copy', () => {
@@ -247,14 +249,14 @@ describe('Classes', () => {
 
   test('filters classes by year and by topic substring (case-insensitive)', () => {
     classes.addClass(newClass());
-    classes.addClass(new Class('Databases', 2, 2024, DEFAULT_AVERAGE_CALCULATION_SPECIFICATION));
+    classes.addClass(new Class('Databases', 2, 2024, 'concept', [...DEFAULT_EVALUATION_GOALS], DEFAULT_AVERAGE_CALCULATION_SPECIFICATION));
     expect(classes.findClassesByYear(2024).map(c => c.getTopic())).toEqual(['Databases']);
     expect(classes.findClassesByTopic('software').map(c => c.getTopic())).toEqual(['Software Engineering']);
   });
 
   test('lists each enrolled student once across classes', () => {
     const se = classes.addClass(newClass());
-    const db = classes.addClass(new Class('Databases', 2, 2024, DEFAULT_AVERAGE_CALCULATION_SPECIFICATION));
+    const db = classes.addClass(new Class('Databases', 2, 2024, 'concept', [...DEFAULT_EVALUATION_GOALS], DEFAULT_AVERAGE_CALCULATION_SPECIFICATION));
     se.addEnrollment(ana());
     db.addEnrollment(ana());
     db.addEnrollment(bruno());
@@ -270,7 +272,7 @@ describe('Classes', () => {
     expect(classes.updateClass(updated)).toBe(existing);
     expect(existing.findEnrollmentByStudentCPF('12345678901')?.getEvaluationForGoal('Design')?.getGrade()).toBe('MA');
     expect(existing.findEnrollmentByStudentCPF('98765432100')?.getEvaluationForGoal('Tests')?.getGrade()).toBe('MPA');
-    expect(() => classes.updateClass(new Class('X', 1, 2000, DEFAULT_AVERAGE_CALCULATION_SPECIFICATION))).toThrow('Class not found');
+    expect(() => classes.updateClass(new Class('X', 1, 2000, 'concept', [...DEFAULT_EVALUATION_GOALS], DEFAULT_AVERAGE_CALCULATION_SPECIFICATION))).toThrow('Class not found');
   });
 });
 
@@ -295,7 +297,7 @@ describe('AverageCalculationSpecification', () => {
   });
 
   test('the default specification covers every evaluation goal, so averages can be computed', () => {
-    const allMA = new Map(EVALUATION_GOALS.map(goal => [goal, 'MA' as const]));
+    const allMA = new Map<string, 'MA'>(DEFAULT_EVALUATION_GOALS.map(goal => [goal, 'MA' as const]));
     expect(DEFAULT_AVERAGE_CALCULATION_SPECIFICATION.calculateAverage(allMA)).toBe(10);
   });
 

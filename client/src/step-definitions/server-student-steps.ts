@@ -11,7 +11,7 @@ let testStudentCPF: string;
 let lastResponse: Response;
 
 // Only run this After hook for server-side tests by checking if we have a testStudentCPF
-After({ tags: '@server' }, async function () {
+After({ tags: '@server and @students' }, async function () {
   // Clean up test student if it exists
   if (testStudentCPF) {
     try {

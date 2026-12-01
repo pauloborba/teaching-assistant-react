@@ -69,26 +69,210 @@ and an older version reading it back would not find the classes.
 
 ## Running the tests
 
+Install the dependencies from the repository root before running any tests
+(`npm install`, as described above). The project uses three complementary test
+runners:
+
+| Runner | What it tests | Running application required? |
+| ------ | ------------- | ----------------------------- |
+| Jest (server, with Supertest) | Domain models, persistence and HTTP API | No |
+| Jest (client, with React Testing Library) | React components and services | No |
+| Cucumber + Puppeteer | Acceptance scenarios through the real API and browser | Yes |
+| Cypress + Gherkin | Browser scenarios, including question and exam creation | Yes (client; API responses may be mocked) |
+
+### 1. Jest: server and client
+
+Run these commands from the **repository root**. No separate development server
+is needed.
+
 ```bash
-npm test              # server tests and client tests
-npm run test:server   # server only: domain classes, persistence and API (Jest)
-npm run test:client   # client only: components and services (Jest + Testing Library)
+npm --prefix server test -- --runInBand
+npm --prefix client test -- --watchAll=false --runInBand
 ```
 
-Coverage report for the server: `npm run test:coverage --prefix server`, then
-open `server/coverage/index.html`.
+`--runInBand` runs the suites serially; `--watchAll=false` makes the client
+runner exit after one run. You can also use the root `npm test`,
+`npm run test:server` and `npm run test:client` scripts.
 
-The acceptance tests are separate, because they exercise the running system
-through its interface and through its API with Cucumber and Puppeteer. Start the
-application first, and then, in another terminal:
+To run only selected tests for question and exam creation, for example:
 
 ```bash
-npm run dev           # terminal 1: client and server running
-npm run test:cucumber # terminal 2: the acceptance tests
+npm --prefix server test -- --runInBand Question.test.ts QuestionBank.test.ts ExamBank.test.ts
+npm --prefix server test -- --runInBand questions.api.test.ts exams.api.test.ts questions-exams.contract.test.ts
+npm --prefix client test -- --watchAll=false --runInBand CreateExam.test.tsx ExamList.test.tsx
 ```
+
+### 2. Prepare the acceptance-test environment
+
+**Do not use the ordinary `npm run dev` session to run the Cucumber suite.**
+The acceptance scenarios create and modify persisted data. Existing records or
+an interrupted previous run can interfere with the expected initial state.
+Use the dedicated server entry point (`npm run dev:test`) and a separate data
+file instead, and make sure the client and API use the expected ports.
+
+Stop any running development server/client first (`Ctrl+C`). Open three
+terminals, each initially at the repository root. Keep terminals 1 and 2
+running while executing the tests in terminal 3.
+
+**Terminal 1 — test server (port 3005)**
+
+Windows Command Prompt (CMD):
+
+```cmd
+cd server
+set "PORT=3005"
+set "DATA_FILE=./data/test-data-integration-clean.json"
+npm run dev:test
+```
+
+PowerShell:
+
+```powershell
+cd server
+$env:PORT = "3005"
+$env:DATA_FILE = "./data/test-data-integration-clean.json"
+npm run dev:test
+```
+
+Linux/macOS (Bash):
+
+```bash
+cd server
+PORT=3005 DATA_FILE=./data/test-data-integration-clean.json npm run dev:test
+```
+
+Choose a new, unused test filename for a fresh session if the example file
+already exists. The path is relative to the `server` directory. This keeps
+students, classes and exam submissions separate from the regular application
+state. It does **not** isolate the separate question and exam JSON repositories;
+back up those files or use a disposable checkout when exercising their real API.
+
+**Terminal 2 — React client (port 3004)**
+
+Windows CMD:
+
+```cmd
+cd client
+set "PORT=3004"
+set "REACT_APP_API_URL=http://localhost:3005"
+npm start
+```
+
+PowerShell:
+
+```powershell
+cd client
+$env:PORT = "3004"
+$env:REACT_APP_API_URL = "http://localhost:3005"
+npm start
+```
+
+Linux/macOS (Bash):
+
+```bash
+cd client
+PORT=3004 REACT_APP_API_URL=http://localhost:3005 npm start
+```
+
+Wait until both processes are ready. Confirm that the React application opens
+at <http://localhost:3004> and that the API responds at
+<http://localhost:3005/api/students>. Do not accept a different client port
+without also adapting the test configuration.
+
+### 3. Cucumber: acceptance tests
+
+With terminals 1 and 2 running as above, use **terminal 3**:
+
+```bash
+cd client
+npm run test:cucumber
+```
+
+This runs the configured default Cucumber suite, including API and GUI
+scenarios. The validated integration run completed 51 scenarios and 358 steps
+successfully. The question and exam creation scenarios automated with Cypress
+are run separately (see below).
+
+To check scenario/step matching without executing the scenario steps:
+
+```bash
+npm run test:cucumber -- --dry-run
+```
+
+If the suite fails, inspect the first failing scenario and its error before
+rerunning everything. Check the server/client ports, ensure the API URL is
+correct, and restart the test server with a fresh test data filename if needed.
+Do not delete the normal application data to make tests pass.
+
+### 4. Cypress: browser tests
+
+Keep the application running as described in section 2. From the `client`
+directory (terminal 3), run:
+
+```bash
+npx cypress run
+```
+
+To execute only the question and exam creation scenarios:
+
+```bash
+npx cypress run --spec "cypress/e2e/criarQuestoes*.feature"
+npx cypress run --spec "cypress/e2e/criarProvas*.feature"
+```
+
+For a visual demonstration in the Cypress runner:
+
+```bash
+npx cypress open
+```
+
+Select E2E Testing, choose an available browser and select the desired feature
+file. The question and exam creation Cypress scenarios use mocked API responses,
+so passing these tests verifies the GUI behavior but does not by itself prove
+end-to-end integration with the real server. The Jest/Supertest API tests
+complement these scenarios.
+
+### 5. Code coverage (Jest)
+
+From the **repository root**, generate the backend report:
+
+```bash
+npm --prefix server run test:coverage -- --runInBand
+```
+
+For the frontend, use the following command on a single line. It excludes
+Cucumber step definitions, test-support files, Jest test files and TypeScript
+declaration files from the coverage scope:
+
+```bash
+npm --prefix client test -- --coverage --watchAll=false --runInBand --collectCoverageFrom="src/**/*.{ts,tsx}" --collectCoverageFrom="!src/step-definitions/**" --collectCoverageFrom="!src/test-support/**" --collectCoverageFrom="!src/**/*.test.{ts,tsx}" --collectCoverageFrom="!src/**/*.spec.{ts,tsx}" --collectCoverageFrom="!src/**/*.d.ts"
+```
+
+The exclusions affect only the coverage calculation, not which tests execute.
+The reports show statement, branch, function and line coverage. They measure
+code executed by Jest, not combined coverage from Jest, Cypress and Cucumber.
+
+Open the HTML reports under `server/coverage/` and `client/coverage/` (look for
+`index.html` or `lcov-report/index.html`, depending on the reporter configuration).
+The terminal summary also lists uncovered line numbers.
+
+### 6. Build and regression checks
+
+Before submitting or merging changes, verify both builds from the root:
+
+```bash
+npm --prefix server run build
+npm --prefix client run build
+```
+
+Then run both Jest suites (section 1), prepare the acceptance-test environment
+(section 2), and run Cucumber and Cypress separately (sections 3 and 4).
+A passing suite and high code coverage are complementary indicators; neither
+alone guarantees that every requirement or input combination has been tested.
 
 `client/CUCUMBER_TESTING.md` and `server/JEST_TESTING.md` describe how to write
-new tests of each kind.
+new tests of each kind. Stop the test server and client with `Ctrl+C` when done.
+Do not commit generated coverage reports or temporary test data.
 
 ## Deploying for free on Render
 

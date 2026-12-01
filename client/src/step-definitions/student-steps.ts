@@ -1,15 +1,15 @@
 import { Given, When, Then, Before, After, DataTable, setDefaultTimeout } from '@cucumber/cucumber';
-import { Browser, ElementHandle, Page, launch } from 'puppeteer';
+import { ElementHandle, Page } from 'puppeteer';
 import expect from 'expect';
+// Opens and closes the browser of each @gui scenario; imported first so its hooks wrap the ones below
+import { baseUrl, currentPage } from '../test-support/browser';
 // The tests compare CPFs the way the interface shows them
 import { formatCPF } from '../types/CPF';
 
 // Set default timeout for all steps
 setDefaultTimeout(30 * 1000); // 30 seconds
 
-let browser: Browser;
 let page: Page;
-const baseUrl = 'http://localhost:3004';
 const serverUrl = 'http://localhost:3005';
 
 // Test data to clean up
@@ -57,24 +57,36 @@ const deleteStudentIfListed = async (cpf: string): Promise<void> => {
 };
 
 /** The row of the test student, failing the step when it is not listed. */
+
 const requireTestStudentRow = async (): Promise<ElementHandle<Element>> => {
-  // Wait for the student list to update
-  await page.waitForSelector('.students-list table', { timeout: 10000 });
+  await page.waitForFunction(
+    (cpf, formattedCPF) =>
+      Array.from(
+        document.querySelectorAll('[data-testid="student-cpf"]')
+      ).some(cell =>
+        cell.textContent?.trim() === cpf ||
+        cell.textContent?.trim() === formattedCPF
+      ),
+    { timeout: 10000 },
+    testStudentCPF,
+    formatCPF(testStudentCPF)
+  );
+
   const row = await findStudentRow(testStudentCPF);
+
   expect(row).toBeTruthy();
+
   return row!;
 };
 
-Before({ tags: '@gui' }, async function () {
-  browser = await launch({ 
-    headless: false, // Set to true for CI/CD
-    slowMo: 50 // Slow down actions for visibility
-  });
-  page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 720 });
+
+// The browser was opened by the hook in test-support/browser.ts
+Before({ tags: '@gui and @students' }, function () {
+    testStudentCPF = '';
+    page = currentPage();
 });
 
-After({ tags: '@gui' }, async function () {
+After({ tags: '@gui and @students' }, async function () {
   // Clean up test student if it exists by using the GUI delete function
   if (testStudentCPF) {
     try {
@@ -84,10 +96,6 @@ After({ tags: '@gui' }, async function () {
     } catch (error) {
       console.log('GUI cleanup: Student may not exist or GUI unavailable');
     }
-  }
-  
-  if (browser) {
-    await browser.close();
   }
 });
 
@@ -154,14 +162,30 @@ When('I provide the student information:', async function (dataTable: DataTable)
 });
 
 When('I send the student information', async function () {
-  // Click the submit button using semantic test ID
-  const submitButton = await page.$('[data-testid="submit-student-button"]');
-  expect(submitButton).toBeTruthy();
-  
-  await submitButton?.click();
-  
-  // Wait for the information to be processed and student to appear
-  await new Promise(resolve => setTimeout(resolve, 2000));
+  const selector = '[data-testid="submit-student-button"]';
+
+  await page.waitForSelector(selector, {
+    visible: true,
+    timeout: 5000
+  });
+
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      response =>
+        new URL(response.url()).pathname === '/api/students' &&
+        response.request().method() === 'POST',
+      { timeout: 10000 }
+    ),
+
+    page.click(selector)
+  ]);
+
+  console.log(
+    '[STUDENTS GUI] HTTP status:',
+    response.status()
+  );
+
+  expect(response.status()).toBe(201);
 });
 
 Then('I should see {string} in the student list', async function (studentName: string) {
