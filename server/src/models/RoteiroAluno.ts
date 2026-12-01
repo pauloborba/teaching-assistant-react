@@ -42,7 +42,6 @@ export class RoteiroAluno {
     this.respostas = [...respostas];
   }
 
-  // Getters
   getRoteiroId(): string {
     return this.roteiroId;
   }
@@ -161,7 +160,9 @@ export class RoteiroAluno {
     return roteiro.getQuestaoIds().find(questaoId => !this.findResposta(questaoId)?.estaRespondida());
   }
 
-    // Envia o roteiro se o prazo acabou, preenchendo respostas não respondidas com valor null e tempo 0
+  // Envia o roteiro se o prazo acabou: as questões que o aluno nunca abriu entram como
+  // não respondidas, com tempo 0, e a data de envio é o próprio prazo.
+  // Devolve true se o roteiro foi enviado agora.
   enviarSePrazoAcabou(roteiro: Roteiro, agora: Date): boolean {
     if (roteiro.getId() !== this.roteiroId) {
       throw new Error('Roteiro não corresponde a este progresso');

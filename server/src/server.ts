@@ -360,7 +360,7 @@ app.get('/api/students/:cpf/roteiros', (req: Request, res: Response) => {
 
     const { roteiros, houveAlteracao } = roteiroAlunoService.listarRoteirosDoAluno(cleanedCPF, new Date());
     if (houveAlteracao) {
-      triggerSave(); 
+      triggerSave();
     }
     res.json(roteiros);
   } catch (error) {
@@ -374,7 +374,7 @@ app.get('/api/students/:cpf/roteiros', (req: Request, res: Response) => {
 const responderErroDoRoteiroDoAluno = (res: Response, error: unknown): void => {
   const err = error as Error & { houveAlteracao?: boolean };
   if (err.houveAlteracao) {
-    triggerSave(); // Save the automatic submission at the deadline
+    triggerSave();
   }
   const status =
     err.message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO || err.message === MENSAGEM_QUESTAO_NAO_ENCONTRADA ? 404 :
@@ -393,7 +393,7 @@ app.post('/api/students/:cpf/roteiros/:id/abrir', (req: Request, res: Response) 
 
     const { dados, houveAlteracao } = roteiroAlunoService.abrirOuRetomar(id, cleanedCPF, new Date());
     if (houveAlteracao) {
-      triggerSave(); // Save when the progress was created
+      triggerSave();
     }
     res.json(dados);
   } catch (error) {
@@ -411,7 +411,7 @@ app.put('/api/students/:cpf/roteiros/:id/questoes/:questaoId', (req: Request, re
     if (!cleanedCPF) return;
 
     const resultado = roteiroAlunoService.salvarQuestao(id, cleanedCPF, questaoId, Number(tempo), new Date(), valor);
-    triggerSave(); // Save to file after recording the answer
+    triggerSave();
     res.json(resultado);
   } catch (error) {
     responderErroDoRoteiroDoAluno(res, error);
@@ -426,7 +426,7 @@ app.post('/api/students/:cpf/roteiros/:id/enviar', (req: Request, res: Response)
     if (!cleanedCPF) return;
 
     const progresso = roteiroAlunoService.enviarRoteiro(id, cleanedCPF, new Date());
-    triggerSave(); // Save to file after concluding the roteiro
+    triggerSave();
     res.json(progresso);
   } catch (error) {
     responderErroDoRoteiroDoAluno(res, error);
@@ -500,7 +500,7 @@ app.post('/api/students/:cpf/roteiros/:id/questoes/:questaoId/imagem', (req: Req
       // Caminho relativo à pasta do servidor, com "/" (ex.: uploads/respostas/r2/777.../q5-....png)
       const valor = path.relative(path.resolve('.'), arquivo.path).split(path.sep).join('/');
       const resultado = roteiroAlunoService.salvarQuestao(id, cleanedCPF, questaoId, Number(req.body.tempo), new Date(), valor);
-      triggerSave(); // Save to file after recording the answer
+      triggerSave();
       res.json(resultado);
     } catch (error) {
       descartarArquivo(arquivo);
@@ -969,14 +969,14 @@ if (process.env.NODE_ENV !== 'production') {
   };
 
   // Início do cenário: pausa a gravação, para o teste não alterar o arquivo de dados
-  app.post('/api/teste/iniciar', (req: Request, res: Response) => {
+  app.post('/api/teste/iniciar', (_req: Request, res: Response) => {
     recarregarDadosDoArquivo(); // descarta sobras de um teste interrompido
     persistenciaPausada = true;
     res.status(204).send();
   });
 
   // Fim do cenário: desfaz em memória tudo o que o teste fez e volta a gravar
-  app.post('/api/teste/encerrar', (req: Request, res: Response) => {
+  app.post('/api/teste/encerrar', (_req: Request, res: Response) => {
     recarregarDadosDoArquivo();
     persistenciaPausada = false;
     res.status(204).send();
