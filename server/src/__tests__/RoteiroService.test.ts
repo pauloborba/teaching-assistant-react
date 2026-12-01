@@ -1,15 +1,52 @@
 import { describe, beforeEach, test, expect } from '@jest/globals';
 import { RoteiroService } from '../services/RoteiroService';
 import { RoteiroList } from '../models/RoteiroList';
-import { Atividade } from '../models/Atividade';
+import { QuestaoList } from '../models/QuestaoList';
+import { Questao } from '../models/Questao';
+
+function esperadoIsoLocal(
+  ddMmAaaa: string,
+  hora: number,
+  minuto: number,
+  segundo: number
+): string {
+  const [diaStr, mesStr, anoStr] = ddMmAaaa.split('/');
+  const data = new Date(
+    Number(anoStr),
+    Number(mesStr) - 1,
+    Number(diaStr),
+    hora,
+    minuto,
+    segundo,
+    0
+  );
+  return data.toISOString();
+}
 
 describe('RoteiroService - Testes de Unidade', () => {
-  let service: RoteiroService;
   let lista: RoteiroList;
+  let questoes: QuestaoList;
+  let turmasValidas: Set<string>;
+  let roteirosComRespostas: Set<string>;
+  let service: RoteiroService;
+
+  const turmaId = 'Engenharia de Software e Sistemas-2026-2';
 
   beforeEach(() => {
     lista = new RoteiroList();
-    service = new RoteiroService(lista);
+    questoes = new QuestaoList();
+    turmasValidas = new Set<string>([turmaId]);
+    roteirosComRespostas = new Set<string>();
+
+    questoes.add(new Questao('q1', 'Criar repositório', 'texto', null, 'Criar repositório'));
+    questoes.add(new Questao('q2', 'Criar branch', 'texto', null, 'Criar branch'));
+    questoes.add(new Questao('q3', 'Resolver conflito', 'texto', null, 'Resolver conflito'));
+    questoes.add(new Questao('q4', 'Introdução ao GitHub', 'texto', null, 'Introdução ao GitHub'));
+
+    service = new RoteiroService(lista, questoes, {
+      turmaExiste: (idTurma: string) => turmasValidas.has(idTurma),
+      possuiRespostas: (idRoteiro: string) => roteirosComRespostas.has(idRoteiro),
+    });
   });
 
   // --- INSERÇÃO ---
@@ -18,50 +55,49 @@ describe('RoteiroService - Testes de Unidade', () => {
     const roteiro = service.inserirRoteiro({
       titulo: 'Tutorial de Git',
       descricao: 'Prática de versionamento com commits, branches e merge',
-      turma: 'ESS - 2026.2',
+      turmaIds: [turmaId],
       dataAbertura: '10/11/2026',
       prazoEntrega: '17/11/2026',
-      atividades: 'Criar repositório; Criar branch; Resolver conflito',
+      questaoIds: ['q1', 'q2', 'q3'],
     });
 
     expect(roteiro.getTitulo()).toBe('Tutorial de Git');
     expect(roteiro.getDescricao()).toBe(
       'Prática de versionamento com commits, branches e merge'
     );
-    expect(roteiro.getTurma()).toBe('ESS - 2026.2');
-    expect(roteiro.getDataAbertura()).toBe('10/11/2026');
-    expect(roteiro.getPrazoEntrega()).toBe('17/11/2026');
-    expect(roteiro.getAtividades()).toHaveLength(3);
-    expect(roteiro.getAtividades().map((a) => a.getDescricao())).toEqual([
-      'Criar repositório',
-      'Criar branch',
-      'Resolver conflito',
-    ]);
-    expect(lista.findByTitulo('Tutorial de Git', 'ESS - 2026.2')).toBeDefined();
+    expect(roteiro.getTurmaIds()).toEqual([turmaId]);
+    expect(roteiro.usadoPelaTurma(turmaId)).toBe(true);
+    expect(roteiro.getDataAbertura()).toBe(esperadoIsoLocal('10/11/2026', 0, 0, 0));
+    expect(roteiro.getPrazoEntrega()).toBe(esperadoIsoLocal('17/11/2026', 23, 59, 0));
+    expect(roteiro.getQuestaoIds()).toEqual(['q1', 'q2', 'q3']);
+    expect(roteiro.getTotalQuestoes()).toBe(3);
+    expect(lista.findByTitulo('Tutorial de Git', turmaId)).toBeDefined();
   });
 
   test('deve bloquear inserção de roteiro sem título e manter estado anterior da turma', () => {
     const existente = service.inserirRoteiro({
       titulo: 'Introdução ao GitHub',
       descricao: 'Conceitos básicos',
-      turma: 'ESS - 2026.2',
+      turmaIds: [turmaId],
       dataAbertura: '01/11/2026',
       prazoEntrega: '10/11/2026',
+      questaoIds: ['q4'],
     });
 
     expect(() =>
       service.inserirRoteiro({
         titulo: '   ',
         descricao: 'Prática de commits',
-        turma: 'ESS - 2026.2',
+        turmaIds: [turmaId],
         dataAbertura: '10/11/2026',
         prazoEntrega: '17/11/2026',
+        questaoIds: ['q1'],
       })
     ).toThrow('O título do roteiro é obrigatório');
 
-    const roteirosDaTurma = lista.listByTitulo('ESS - 2026.2');
+    const roteirosDaTurma = lista.listByTitulo(turmaId);
     expect(roteirosDaTurma).toHaveLength(1);
-    expect(roteirosDaTurma[0].id).toBe(existente.id);
+    expect(roteirosDaTurma[0].getId()).toBe(existente.getId());
     expect(roteirosDaTurma[0].getTitulo()).toBe('Introdução ao GitHub');
   });
 
@@ -69,126 +105,128 @@ describe('RoteiroService - Testes de Unidade', () => {
     expect(() =>
       service.inserirRoteiro({
         titulo: 'Tutorial de Git',
-        turma: 'ESS - 2026.2',
+        turmaIds: [turmaId],
         dataAbertura: '17/11/2026',
         prazoEntrega: '10/11/2026',
+        questaoIds: ['q1'],
       })
     ).toThrow('Prazo de entrega inválido: não pode ser anterior à data de abertura');
 
-    expect(lista.findByTitulo('Tutorial de Git', 'ESS - 2026.2')).toBeUndefined();
+    expect(lista.findByTitulo('Tutorial de Git', turmaId)).toBeUndefined();
     expect(lista.getAll()).toHaveLength(0);
   });
 
   test('deve bloquear inserção de roteiro com título duplicado na mesma turma', () => {
     service.inserirRoteiro({
       titulo: 'Tutorial de Git',
-      turma: 'ESS - 2026.2',
+      turmaIds: [turmaId],
       dataAbertura: '10/11/2026',
       prazoEntrega: '17/11/2026',
+      questaoIds: ['q1'],
     });
 
     expect(() =>
       service.inserirRoteiro({
         titulo: 'Tutorial de Git',
-        turma: 'ESS - 2026.2',
+        turmaIds: [turmaId],
         dataAbertura: '12/11/2026',
         prazoEntrega: '20/11/2026',
+        questaoIds: ['q2'],
       })
-    ).toThrow('Já existe um roteiro com o título "Tutorial de Git" na turma "ESS - 2026.2"');
+    ).toThrow(`Já existe um roteiro com o título "Tutorial de Git" na turma "${turmaId}"`);
 
     const daTurma = lista
       .getAll()
-      .filter(
-        (r) =>
-          r.getTurma() === 'ESS - 2026.2' && r.getTitulo() === 'Tutorial de Git'
-      );
+      .filter((r) => r.usadoPelaTurma(turmaId) && r.getTitulo() === 'Tutorial de Git');
     expect(daTurma).toHaveLength(1);
   });
 
   // --- ATUALIZAÇÃO ---
 
-  test('deve atualizar prazo e atividades preservando título, descrição e demais dados', () => {
+  test('deve atualizar prazo e questões preservando título, descrição e demais dados', () => {
     const criado = service.inserirRoteiro({
       titulo: 'Tutorial de Git',
       descricao: 'Prática de versionamento',
-      turma: 'ESS - 2026.2',
+      turmaIds: [turmaId],
       dataAbertura: '10/11/2026',
       prazoEntrega: '17/11/2026',
-      atividades: [new Atividade('Criar repositório'), new Atividade('Criar branch')],
+      questaoIds: ['q1', 'q2'],
     });
 
-    const atividadesAtuais = criado.getAtividades().map((a) => a.getDescricao());
-    const atualizado = service.atualizarRoteiro(criado.id, {
+    const atualizado = service.atualizarRoteiro(criado.getId(), {
       prazoEntrega: '24/11/2026',
-      atividades: [...atividadesAtuais, 'Resolver conflito'],
+      questaoIds: [...criado.getQuestaoIds(), 'q3'],
     });
 
-    expect(atualizado.getPrazoEntrega()).toBe('24/11/2026');
-    expect(atualizado.getAtividades()).toHaveLength(3);
+    expect(atualizado.getPrazoEntrega()).toBe(esperadoIsoLocal('24/11/2026', 23, 59, 0));
+    expect(atualizado.getQuestaoIds()).toEqual(['q1', 'q2', 'q3']);
+    expect(atualizado.getTotalQuestoes()).toBe(3);
     expect(atualizado.getTitulo()).toBe('Tutorial de Git');
     expect(atualizado.getDescricao()).toBe('Prática de versionamento');
-    expect(atualizado.getTurma()).toBe('ESS - 2026.2');
-    expect(atualizado.getDataAbertura()).toBe('10/11/2026');
+    expect(atualizado.getTurmaIds()).toEqual([turmaId]);
+    expect(atualizado.getDataAbertura()).toBe(esperadoIsoLocal('10/11/2026', 0, 0, 0));
   });
 
   test('deve atualizar o título de um roteiro e remover referência ao título antigo na busca', () => {
     const criado = service.inserirRoteiro({
       titulo: 'Tutorial de Git',
-      turma: 'ESS - 2026.2',
+      turmaIds: [turmaId],
       dataAbertura: '10/11/2026',
       prazoEntrega: '17/11/2026',
+      questaoIds: ['q1'],
     });
 
-    const atualizado = service.atualizarRoteiro(criado.id, {
+    const atualizado = service.atualizarRoteiro(criado.getId(), {
       titulo: 'Tutorial Avançado de Git',
     });
 
     expect(atualizado.getTitulo()).toBe('Tutorial Avançado de Git');
-    expect(
-      lista.findByTitulo('Tutorial Avançado de Git', 'ESS - 2026.2')
-    ).toBeDefined();
-    expect(lista.findByTitulo('Tutorial de Git', 'ESS - 2026.2')).toBeUndefined();
+    expect(lista.findByTitulo('Tutorial Avançado de Git', turmaId)).toBeDefined();
+    expect(lista.findByTitulo('Tutorial de Git', turmaId)).toBeUndefined();
   });
 
   test('deve bloquear atualização removendo o título e manter o título anterior', () => {
     const criado = service.inserirRoteiro({
       titulo: 'Tutorial de Git',
-      turma: 'ESS - 2026.2',
+      turmaIds: [turmaId],
       dataAbertura: '10/11/2026',
       prazoEntrega: '17/11/2026',
+      questaoIds: ['q1'],
     });
 
     expect(() =>
-      service.atualizarRoteiro(criado.id, {
+      service.atualizarRoteiro(criado.getId(), {
         titulo: '',
       })
     ).toThrow('O título do roteiro é obrigatório');
 
-    expect(lista.findById(criado.id)?.getTitulo()).toBe('Tutorial de Git');
+    expect(lista.findById(criado.getId())?.getTitulo()).toBe('Tutorial de Git');
   });
 
   test('deve bloquear atualização para um título já existente na mesma turma', () => {
     service.inserirRoteiro({
       titulo: 'Tutorial de Git',
-      turma: 'ESS - 2026.2',
+      turmaIds: [turmaId],
       dataAbertura: '10/11/2026',
       prazoEntrega: '17/11/2026',
+      questaoIds: ['q1'],
     });
 
     const intro = service.inserirRoteiro({
       titulo: 'Introdução ao GitHub',
-      turma: 'ESS - 2026.2',
+      turmaIds: [turmaId],
       dataAbertura: '10/11/2026',
       prazoEntrega: '17/11/2026',
+      questaoIds: ['q4'],
     });
 
     expect(() =>
-      service.atualizarRoteiro(intro.id, {
+      service.atualizarRoteiro(intro.getId(), {
         titulo: 'Tutorial de Git',
       })
-    ).toThrow('Já existe um roteiro com o título "Tutorial de Git" na turma "ESS - 2026.2"');
+    ).toThrow(`Já existe um roteiro com o título "Tutorial de Git" na turma "${turmaId}"`);
 
-    expect(lista.findById(intro.id)?.getTitulo()).toBe('Introdução ao GitHub');
+    expect(lista.findById(intro.getId())?.getTitulo()).toBe('Introdução ao GitHub');
   });
 
   // --- REMOÇÃO ---
@@ -196,39 +234,34 @@ describe('RoteiroService - Testes de Unidade', () => {
   test('deve remover roteiro sem respostas de alunos', () => {
     const criado = service.inserirRoteiro({
       titulo: 'Tutorial de Git',
-      turma: 'ESS - 2026.2',
+      turmaIds: [turmaId],
       dataAbertura: '10/11/2026',
       prazoEntrega: '17/11/2026',
-      atividades: 'Ativ 1; Ativ 2; Ativ 3',
-      respostas: [],
+      questaoIds: ['q1', 'q2', 'q3'],
     });
 
-    const removido = service.removerRoteiro(criado.id);
+    const removido = service.removerRoteiro(criado.getId());
     expect(removido).toBe(true);
-    expect(lista.findById(criado.id)).toBeUndefined();
+    expect(lista.findById(criado.getId())).toBeUndefined();
   });
 
-  test('deve bloquear remoção de roteiro com respostas de alunos e preservar respostas', () => {
-    const respostasIniciais = [
-      { alunoNome: 'Mariana', resposta: 'Entrega 1' },
-      { alunoNome: 'Pedro', resposta: 'Entrega 2' },
-    ];
-
+  test('deve bloquear remoção de roteiro com respostas de alunos', () => {
     const criado = service.inserirRoteiro({
       titulo: 'Tutorial de Git',
-      turma: 'ESS - 2026.2',
+      turmaIds: [turmaId],
       dataAbertura: '10/11/2026',
       prazoEntrega: '17/11/2026',
-      respostas: respostasIniciais,
+      questaoIds: ['q1'],
     });
 
-    expect(() => service.removerRoteiro(criado.id)).toThrow(
+    roteirosComRespostas.add(criado.getId());
+
+    expect(() => service.removerRoteiro(criado.getId())).toThrow(
       'Não é possível remover o roteiro pois ele já possui respostas de alunos'
     );
 
-    const preservado = lista.findById(criado.id);
+    const preservado = lista.findById(criado.getId());
     expect(preservado).toBeDefined();
-    expect(preservado?.possuiRespostas()).toBe(true);
-    expect(preservado?.getRespostas()).toEqual(respostasIniciais);
+    expect(preservado?.getTitulo()).toBe('Tutorial de Git');
   });
 });
