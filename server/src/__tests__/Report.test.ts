@@ -100,4 +100,56 @@ describe('Report model', () => {
       goal: 'Design', averageGrade: 4.67, gradeDistribution: { MANA: 1, MPA: 1, MA: 1 }, evaluatedStudents: 3
     }]);
   });
+
+  test('distinguishes failures by grade from failures by absence and pending final exams', () => {
+    const classObj = newClass();
+
+    // Aprovado por média
+    classObj.addEnrollment(student(1))
+      .setAverageBeforeFinalExam(8);
+
+    // Na final
+    classObj.addEnrollment(student(2))
+      .setAverageBeforeFinalExam(5);
+
+    // Aprovado após a final
+    const approvedFinal = classObj.addEnrollment(student(3));
+    approvedFinal.setAverageBeforeFinalExam(5);
+    approvedFinal.setAverageAfterFinalExam(6);
+
+    // Reprovado diretamente por nota
+    classObj.addEnrollment(student(4))
+      .setAverageBeforeFinalExam(2);
+
+    // Reprovado após a final
+    const failedFinal = classObj.addEnrollment(student(5));
+    failedFinal.setAverageBeforeFinalExam(5);
+    failedFinal.setAverageAfterFinalExam(4);
+
+    // Reprovado por falta, independentemente da nota
+    const failedAbsence = classObj.addEnrollment(student(6));
+    failedAbsence.setAverageBeforeFinalExam(9);
+    failedAbsence.setFailedByAbsence(true);
+
+    // Aluno sem avaliações
+    classObj.addEnrollment(student(7));
+
+    const report = new Report(classObj).generate();
+
+    expect(report.totalEnrolled).toBe(7);
+    expect(report.evaluatedStudentsCount).toBe(6);
+
+    expect(report.approvedCount).toBe(1);
+    expect(report.inFinalCount).toBe(1);
+    expect(report.approvedFinalCount).toBe(1);
+
+    expect(report.notApprovedCount).toBe(3);
+    expect(report.failedByGradeCount).toBe(2);
+    expect(report.failedByAbsenceCount).toBe(1);
+
+    expect(report.notApprovedCount).toBe(
+      report.failedByGradeCount! +
+      report.failedByAbsenceCount!
+    );
+  });
 });

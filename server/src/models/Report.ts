@@ -123,11 +123,6 @@ export class Report implements IReportGenerator {
     return this.round(total / evaluated.length);
   }
 
-  private isStudentApproved(enrollment: Enrollment): boolean {
-    const status = this.resolveStudentStatus(enrollment);
-    return status === 'APPROVED' || status === 'APPROVED_FINAL';
-  }
-
   private calculateApprovalStats(): { approved: number; inFinal: number; approvedFinal: number; notApproved: number } {
     let approved = 0;
     let inFinal = 0;
@@ -274,21 +269,27 @@ export class Report implements IReportGenerator {
     );
   }
 
-  private calculateFailureBreakdown(): { failedByGrade: number; failedByAbsence: number } {
+  private calculateFailureBreakdown(): {
+    failedByGrade: number;
+    failedByAbsence: number
+  } {
     let failedByGrade = 0;
     let failedByAbsence = 0;
 
     for (const enrollment of this.classObj.getEnrollments()) {
       if (enrollment.getFailedByAbsence()) {
         failedByAbsence++;
-      } else if (this.hasEvaluations(enrollment) && !this.isStudentApproved(enrollment)) {
+      } else if (
+        this.hasEvaluations(enrollment) &&
+        this.resolveStudentStatus(enrollment) === 'FAILED'
+      ) {
         failedByGrade++;
       }
     }
 
     return { failedByGrade, failedByAbsence };
   }
-
+  
   private gradeToPoints(grade: Grade): number {
     return this.classObj
       .getAverageCalculationSpecification()
