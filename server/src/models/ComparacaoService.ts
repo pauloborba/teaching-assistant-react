@@ -1,8 +1,10 @@
 import { Classes } from './Classes';
 import { Class } from './Class';
-import { Desempenho, media, RespostasDeRoteiro } from './RespostasDeRoteiro';
+import { Desempenho, arredondar, media, RespostasDeRoteiro } from './RespostasDeRoteiro';
 import { RespostasDeAvaliacao } from './RespostasDeAvaliacao';
+import { Roteiro } from './Roteiro';
 import { RoteiroList } from './RoteiroList';
+import { RoteiroAluno, StatusRoteiroAluno } from './RoteiroAluno';
 import { RoteiroAlunoList } from './RoteiroAlunoList';
 
 export const MEDIA_DAS_TURMAS_PASSADAS = 'Média das turmas passadas';
@@ -12,6 +14,9 @@ export const MENSAGEM_DE_ERRO = 'Não é possível fazer essa operação!';
 export const NOTA_MINIMA_DE_ACERTO = 6;
 
 const MILISSEGUNDOS_POR_DIA = 24 * 60 * 60 * 1000;
+
+// Só entram no relatório os roteiros que o aluno já terminou
+const STATUS_FINALIZADOS: StatusRoteiroAluno[] = ['respondido', 'enviado'];
 
 // Formato de cada linha devolvida por comparar() (uma linha da tabela do relatório).
 // Não é uma entidade nem um value object do DDD; só descreve os dados devolvidos.
@@ -57,40 +62,49 @@ export class ComparacaoService {
     return linhas;
   }
 
-  // Desempenho da turma no roteiro, ou undefined se ela não tem resultados nele.
-  // Os resultados vêm das respostas reais dos alunos (roteirosAlunos): entram os roteiros
-  // respondidos ou enviados com todas as questões corrigidas. Acerto é nota >= NOTA_MINIMA_DE_ACERTO;
-  // o tempo de entrega é o número de dias entre a abertura do roteiro e o envio.
+  // Desempenho da turma no roteiro, ou undefined se ela não tem resultados nele
   private desempenhoNoRoteiro(turma: Class, tituloRoteiro: string): Desempenho | undefined {
     const roteiro = this.roteiros.findByTitulo(tituloRoteiro, turma.getClassId());
     if (!roteiro) {
       return undefined;
     }
 
-    const questaoIds = roteiro.getQuestaoIds();
-    const abertura = Date.parse(roteiro.getDataAbertura());
     const respostasDoRoteiro = new RespostasDeRoteiro(roteiro);
-
-    this.roteirosAlunos
-      .getAll()
-      .filter((ra) => ra.getRoteiroId() === roteiro.id && ra.getTurmaId() === turma.getClassId())
-      .filter((ra) => ra.getStatus() === 'respondido' || ra.getStatus() === 'enviado')
-      .forEach((ra) => {
-        const aluno = turma.findEnrollmentByStudentCPF(ra.getCpfAluno())?.getStudent();
-        const notas = questaoIds.map((id) => ra.findResposta(id)?.getNota());
-        const dataEnvio = ra.getDataEnvio();
-        if (!aluno || !dataEnvio || Number.isNaN(abertura) || notas.length === 0 || notas.some((n) => n == null)) {
-          return;
+    this.respostasFinalizadas(roteiro, turma)
+      .map(respostaDoAluno => this.resultadoDoAluno(turma, roteiro, respostaDoAluno))
+      .forEach(resultado => {
+        if (resultado) {
+          respostasDoRoteiro.addAvaliacao(resultado);
         }
-
-        const acertos = notas.filter((n) => (n as number) >= NOTA_MINIMA_DE_ACERTO).length;
-        const dias = Math.max(0, (dataEnvio.getTime() - abertura) / MILISSEGUNDOS_POR_DIA);
-        respostasDoRoteiro.addAvaliacao(
-          new RespostasDeAvaliacao(aluno, acertos, notas.length - acertos, Math.round(dias * 100) / 100)
-        );
       });
 
     return respostasDoRoteiro.temResultados() ? respostasDoRoteiro.calcularDesempenho() : undefined;
+  }
+
+  // Respostas dos alunos da turma nesse roteiro que já foram terminadas (respondidas ou enviadas)
+  private respostasFinalizadas(roteiro: Roteiro, turma: Class): RoteiroAluno[] {
+    return this.roteirosAlunos
+      .getAll()
+      .filter(ra => ra.getRoteiroId() === roteiro.id && ra.getTurmaId() === turma.getClassId())
+      .filter(ra => STATUS_FINALIZADOS.includes(ra.getStatus()));
+  }
+
+  // Resultado de um aluno: acerto é nota >= NOTA_MINIMA_DE_ACERTO e o tempo de entrega
+  // são os dias entre a abertura do roteiro e o envio.
+  // Devolve undefined se a resposta ainda não pode entrar no relatório.
+  private resultadoDoAluno(turma: Class, roteiro: Roteiro, respostaDoAluno: RoteiroAluno): RespostasDeAvaliacao | undefined {
+    const aluno = turma.findEnrollmentByStudentCPF(respostaDoAluno.getCpfAluno())?.getStudent();
+    const notas = roteiro.getQuestaoIds().map(id => respostaDoAluno.findResposta(id)?.getNota());
+    const abertura = Date.parse(roteiro.getDataAbertura());
+    const dataEnvio = respostaDoAluno.getDataEnvio();
+
+    if (!aluno || !dataEnvio || Number.isNaN(abertura) || !todasCorrigidas(notas)) {
+      return undefined;
+    }
+
+    const acertos = notas.filter(nota => nota >= NOTA_MINIMA_DE_ACERTO).length;
+    const dias = Math.max(0, (dataEnvio.getTime() - abertura) / MILISSEGUNDOS_POR_DIA);
+    return new RespostasDeAvaliacao(aluno, acertos, notas.length - acertos, arredondar(dias));
   }
 
   // Cada turma passada pesa igual: é a média das médias das turmas
@@ -110,4 +124,9 @@ export class ComparacaoService {
     }
     return turma;
   }
+}
+
+// true se o roteiro tem questões e todas já têm nota
+function todasCorrigidas(notas: (number | null | undefined)[]): notas is number[] {
+  return notas.length > 0 && notas.every(nota => nota != null);
 }
