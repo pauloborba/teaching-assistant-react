@@ -79,18 +79,7 @@ export class RoteiroAluno {
   // como não respondida). Existe no máximo uma RespostaQuestao por questão: a nova
   // substitui a anterior. Nada é alterado se alguma validação falhar.
   salvarQuestao(roteiro: Roteiro, questao: Questao, tempo: number, agora: Date, valor?: string | null): RespostaQuestao {
-    if (roteiro.getId() !== this.roteiroId) {
-      throw new Error('Roteiro não corresponde a este progresso');
-    }
-    if (this.status === 'respondido') {
-      throw new Error(MENSAGEM_ROTEIRO_JA_RESPONDIDO);
-    }
-    if (this.status === 'enviado' || roteiro.prazoEncerrado(agora)) {
-      throw new Error(MENSAGEM_PRAZO_ENCERRADO);
-    }
-    if (roteiro.aindaNaoAbriu(agora)) {
-      throw new Error(MENSAGEM_ROTEIRO_NAO_ABERTO);
-    }
+    this.garantirQuePodeResponder(roteiro, agora);
     if (!roteiro.getQuestaoIds().includes(questao.getId())) {
       throw new Error(MENSAGEM_QUESTAO_FORA_DO_ROTEIRO);
     }
@@ -133,18 +122,7 @@ export class RoteiroAluno {
   // Conclui o roteiro: exige todas as questões respondidas e o prazo ainda aberto.
   // Marca como respondido e registra a data e a hora do envio.
   concluir(roteiro: Roteiro, agora: Date): void {
-    if (roteiro.getId() !== this.roteiroId) {
-      throw new Error('Roteiro não corresponde a este progresso');
-    }
-    if (this.status === 'respondido') {
-      throw new Error(MENSAGEM_ROTEIRO_JA_RESPONDIDO);
-    }
-    if (this.status === 'enviado' || roteiro.prazoEncerrado(agora)) {
-      throw new Error(MENSAGEM_PRAZO_ENCERRADO);
-    }
-    if (roteiro.aindaNaoAbriu(agora)) {
-      throw new Error(MENSAGEM_ROTEIRO_NAO_ABERTO);
-    }
+    this.garantirQuePodeResponder(roteiro, agora);
     if (this.proximaQuestao(roteiro) !== undefined) {
       throw new Error(MENSAGEM_QUESTOES_PENDENTES);
     }
@@ -164,9 +142,7 @@ export class RoteiroAluno {
   // não respondidas, com tempo 0, e a data de envio é o próprio prazo.
   // Devolve true se o roteiro foi enviado agora.
   enviarSePrazoAcabou(roteiro: Roteiro, agora: Date): boolean {
-    if (roteiro.getId() !== this.roteiroId) {
-      throw new Error('Roteiro não corresponde a este progresso');
-    }
+    this.garantirMesmoRoteiro(roteiro);
     if (this.status !== 'em_andamento' || !roteiro.prazoEncerrado(agora)) {
       return false;
     }
@@ -179,6 +155,28 @@ export class RoteiroAluno {
     this.status = 'enviado';
     this.dataEnvio = new Date(roteiro.getPrazoEntrega());
     return true;
+  }
+
+  // O progresso só aceita o roteiro a que pertence
+  private garantirMesmoRoteiro(roteiro: Roteiro): void {
+    if (roteiro.getId() !== this.roteiroId) {
+      throw new Error('Roteiro não corresponde a este progresso');
+    }
+  }
+
+  // Respostas só são aceitas no roteiro certo, ainda não respondido nem enviado,
+  // e dentro do período de resposta (entre a abertura e o prazo)
+  private garantirQuePodeResponder(roteiro: Roteiro, agora: Date): void {
+    this.garantirMesmoRoteiro(roteiro);
+    if (this.status === 'respondido') {
+      throw new Error(MENSAGEM_ROTEIRO_JA_RESPONDIDO);
+    }
+    if (this.status === 'enviado' || roteiro.prazoEncerrado(agora)) {
+      throw new Error(MENSAGEM_PRAZO_ENCERRADO);
+    }
+    if (roteiro.aindaNaoAbriu(agora)) {
+      throw new Error(MENSAGEM_ROTEIRO_NAO_ABERTO);
+    }
   }
 
   toJSON() {
