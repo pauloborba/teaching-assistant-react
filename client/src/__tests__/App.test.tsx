@@ -47,7 +47,7 @@ describe('App', () => {
     await user.selectOptions(filter, 'Software Engineering-2025-1');
     expect(screen.getByTestId('student-row-123.456.789-01')).toBeInTheDocument();
     expect(screen.queryByTestId('student-row-987.654.321-00')).not.toBeInTheDocument();
-    expect(screen.getByText(/Auto-enrollment/).parentElement).toHaveTextContent('Software Engineering (2025/1)');
+    expect(within(screen.getByTestId('student-form')).getByText(/Auto-enrollment/).parentElement).toHaveTextContent('Software Engineering (2025/1)');
     await user.selectOptions(filter, '');
     expect(screen.getByTestId('student-row-987.654.321-00')).toBeInTheDocument();
   });

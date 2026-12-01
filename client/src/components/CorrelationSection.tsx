@@ -55,6 +55,7 @@ const CorrelationSection: React.FC<CorrelationSectionProps> = ({ classes, onErro
             <div className="correlation-options">
               {classes.map(classObj => (
                 <button
+                  key={classObj.id}
                   className={`correlation-option ${selectedIds.includes(classObj.id) ? 'selected' : ''}`}
                   type="button"
                   aria-pressed={selectedIds.includes(classObj.id)}

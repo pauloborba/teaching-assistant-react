@@ -8,7 +8,7 @@ import { ana, bruno, softwareEngineering, databases } from '../test-support/fixt
 
 jest.mock('../services/StudentService', () => ({ studentService: { getAllStudents: jest.fn() } }));
 jest.mock('../services/ClassService', () => ({
-  classService: { addClass: jest.fn(), updateClass: jest.fn(), deleteClass: jest.fn() }
+  classService: { addClass: jest.fn(), updateClass: jest.fn(), deleteClass: jest.fn(), getClassReport: jest.fn() }
 }));
 jest.mock('../services/EnrollmentService', () => ({ enrollmentService: { enrollStudent: jest.fn() } }));
 
@@ -35,6 +35,30 @@ describe('Classes', () => {
     expect(within(rows[0]).getAllByRole('cell')[3]).toHaveTextContent('1');
     expect(rows[1]).toHaveTextContent('2nd Semester');
     expect(within(rows[1]).getAllByRole('cell')[3]).toHaveTextContent('0');
+  });
+
+  test('keeps the individual report, comparison and correlation available together', async () => {
+    const user = userEvent.setup();
+    (classService.getClassReport as jest.Mock).mockResolvedValue({
+      classId: softwareEngineering.id, topic: softwareEngineering.topic,
+      semester: softwareEngineering.semester, year: softwareEngineering.year,
+      totalEnrolled: 1, studentsAverage: 8,
+      approvedCount: 1, inFinalCount: 0, approvedFinalCount: 0, notApprovedCount: 0,
+      evaluationPerformance: [],
+      students: [{ studentId: ana.cpf, name: ana.name, finalGrade: 8, status: 'APPROVED' }],
+      generatedAt: '2026-11-20T14:30:00.000Z'
+    });
+    await renderClasses();
+    expect(screen.getByRole('heading', { name: 'Comparação de Desempenho' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Correlações' })).toBeInTheDocument();
+    await user.click(screen.getByTestId(`report-class-${softwareEngineering.id}`));
+    const dialog = await screen.findByRole('dialog', { name: /Report of Software Engineering/ });
+    expect(await within(dialog).findByText('Class Average')).toBeInTheDocument();
+    expect(classService.getClassReport).toHaveBeenCalledWith(softwareEngineering.id);
+    await user.click(within(dialog).getByRole('button', { name: 'Close report' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Comparação de Desempenho' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Correlações' })).toBeInTheDocument();
   });
 
   test('shows a hint when there are no classes', async () => {
@@ -114,14 +138,26 @@ describe('Classes', () => {
     expect(screen.getByRole('heading', { name: 'Currently Enrolled (1):' })).toBeInTheDocument();
     expect(screen.getByText('Ana Lima')).toHaveClass('enrolled-badge');
     expect(screen.getByRole('heading', { name: 'Available Students (1):' })).toBeInTheDocument();
-    const enrollButton = screen.getByRole('button', { name: 'Enroll 0 Students' });
+    const modal = screen
+      .getByRole('heading', { name: 'Enroll Students in Software Engineering' })
+      .closest<HTMLElement>('.enrollment-modal');
+
+    if (!modal) {
+      throw new Error('Enrollment modal not found');
+    }
+
+    const panel = within(modal);
+
+    const enrollButton = panel.getByRole('button', { name: 'Enroll 0 Students' });
     expect(enrollButton).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Select All' }));
-    expect(screen.getByRole('checkbox')).toBeChecked();
-    await user.click(screen.getByRole('button', { name: 'Select None' }));
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
-    await user.click(screen.getByText('Bruno Melo'));
-    await user.click(screen.getByRole('button', { name: 'Enroll 1 Student' }));
+
+    await user.click(panel.getByRole('button', { name: 'Select All' }));
+    expect(panel.getByRole('checkbox')).toBeChecked();
+
+    await user.click(panel.getByRole('button', { name: 'Select None' }));
+    expect(panel.getByRole('checkbox')).not.toBeChecked();
+    await user.click(panel.getByText('Bruno Melo'));
+    await user.click(panel.getByRole('button', { name: 'Enroll 1 Student' }));
     await waitFor(() => expect(callbacks.onClassUpdated).toHaveBeenCalled());
     expect(enrollmentService.enrollStudent).toHaveBeenCalledWith('Software Engineering-2025-1', '987.654.321-00');
     expect(callbacks.onError).toHaveBeenLastCalledWith('');

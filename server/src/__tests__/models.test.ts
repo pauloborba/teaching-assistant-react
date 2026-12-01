@@ -318,12 +318,15 @@ describe('AverageCalculationSpecification', () => {
 });
 
 describe('Report', () => {
-  test('is a placeholder that only fills in the class identification', () => {
+  test('generates empty statistics for an empty class without throwing', () => {
     const report = new Report(newClass()).generate();
     expect(report).toMatchObject({
       classId: 'Software Engineering-2025-1', topic: 'Software Engineering', semester: 1, year: 2025,
-      totalEnrolled: 0, studentsAverage: 0, approvedCount: 0, approvedFinalCount: 0, notApprovedCount: 0,
-      evaluationPerformance: [], students: []
+      totalEnrolled: 0, studentsAverage: 0, approvedCount: 0, inFinalCount: 0,
+      approvedFinalCount: 0, notApprovedCount: 0, evaluatedStudentsCount: 0,
+      failedByGradeCount: 0, failedByAbsenceCount: 0,
+      evaluationPerformance: [],
+      students: []
     });
     expect(report.generatedAt).toBeInstanceOf(Date);
     expect(new Report(newClass()).toJSON()).toMatchObject({ classId: 'Software Engineering-2025-1' });

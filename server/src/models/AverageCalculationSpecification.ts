@@ -28,6 +28,14 @@ export class AverageCalculationSpecification {
             throw new DomainError("The sum of the goal weights cannot be zero.");
     }
 
+    /** Returns the configured points for a concept, independently of goal weights. */
+    getGradeWeight(grade: Grade): number {
+        const weight = this.gradeWeights.get(grade);
+        if (weight === undefined)
+            throw new DomainError(`No points configured for grade ${grade}.`);
+        return weight;
+    }
+
     /**
      * Computes the weighted average of the student's grades.
      * @param gradesByGoal the grade obtained for each goal.

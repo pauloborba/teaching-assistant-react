@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { ChildProcess, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -80,10 +81,17 @@ async function stopTestApi(): Promise<null> {
 
   return null;
 }
+=======
+import { defineConfig } from "cypress";
+import createBundler from "@bahmutov/cypress-esbuild-preprocessor";
+import { addCucumberPreprocessorPlugin } from "@badeball/cypress-cucumber-preprocessor";
+import { createEsbuildPlugin } from "@badeball/cypress-cucumber-preprocessor/esbuild";
+>>>>>>> origin/dev
 
 export default defineConfig({
   component: {
     devServer: {
+<<<<<<< HEAD
       framework: 'react',
       bundler: 'webpack'
     }
@@ -109,3 +117,29 @@ export default defineConfig({
     }
   }
 });
+=======
+      framework: "react",
+      bundler: "webpack",
+    },
+  },
+
+  e2e: {
+    baseUrl: "http://localhost:3004",
+
+    specPattern: "cypress/e2e/**/*.feature",
+
+    async setupNodeEvents(on, config) {
+      await addCucumberPreprocessorPlugin(on, config);
+
+      on(
+        "file:preprocessor",
+        createBundler({
+          plugins: [createEsbuildPlugin(config)],
+        })
+      );
+
+      return config;
+    },
+  },
+});
+>>>>>>> origin/dev

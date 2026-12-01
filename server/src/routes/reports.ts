@@ -52,7 +52,12 @@ export function reportRoutes(classes: Classes): Router {
     if (!classObj) {
       throw notFound('Class not found');
     }
-    res.json(new Report(classObj).toJSON());
+    const report = new Report(classObj).generate();
+    // The individual report requires grades; comparison can still use empty statistics.
+    if (report.evaluatedStudentsCount === 0) {
+      throw badRequest('Relatório de desempenho indisponível para turmas sem notas registradas');
+    }
+    res.json(report);
   });
 
   return router;

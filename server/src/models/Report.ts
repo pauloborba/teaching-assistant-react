@@ -34,7 +34,7 @@ export interface ReportData {
   approvedFinalCount: number;
   notApprovedCount: number;
   evaluationPerformance: EvaluationPerformance[];
-  students: StudentEntry[]; 
+  students: StudentEntry[];
   generatedAt: Date;
   failedByGradeCount?: number;
   failedByAbsenceCount?: number;
@@ -46,8 +46,8 @@ export interface IReportGenerator {
 }
 
 /**
- * Statistics report of a class. Placeholder: only the class identification
- * is filled in; the statistics are not implemented yet.
+ * Statistics report of a class, shared by the individual report and comparison.
+ * Generating statistics does not modify the class or its enrollments.
  */
 export class Report implements IReportGenerator {
   private classObj: Class;
@@ -135,7 +135,7 @@ export class Report implements IReportGenerator {
     let notApproved = 0;
 
     for (const enrollment of this.classObj.getEnrollments()) {
-      if (!this.hasEvaluations(enrollment) && !enrollment.getFailedByAbsence()) {
+      if (!this.hasAcademicResult(enrollment)) {
         continue;
       }
 
@@ -197,29 +197,34 @@ export class Report implements IReportGenerator {
   }
 
   private getStudentReports(): StudentEntry[] {
-    return this.classObj.getEnrollments().map((enrollment) => {
-      const student = enrollment.getStudent();
-      return {
-        studentId: student.getCPF(),
-        name: student.getName(),
-        finalGrade: this.calculateStudentAverage(enrollment),
-        status: this.resolveStudentStatus(enrollment)
-      };
-    });
+    return this.classObj.getEnrollments()
+      .filter((enrollment) => this.hasAcademicResult(enrollment))
+      .map((enrollment) => {
+        const student = enrollment.getStudent();
+        return {
+          studentId: student.getCPF(),
+          name: student.getName(),
+          finalGrade: this.calculateStudentAverage(enrollment),
+          status: this.resolveStudentStatus(enrollment)
+        };
+      });
   }
 
   public toJSON(): ReportData {
     return this.generate();
   }
 
-  // ===================
-  // MÉTODOS AUXILIARES
-  // ===================
+  // Helper methods
 
   private getEvaluatedEnrollments(): Enrollment[] {
     return this.classObj
       .getEnrollments()
       .filter((enrollment) => this.hasEvaluations(enrollment));
+  }
+
+  /** A result exists when grades are available or attendance has failed. */
+  private hasAcademicResult(enrollment: Enrollment): boolean {
+    return this.hasEvaluations(enrollment) || enrollment.getFailedByAbsence();
   }
 
   private hasEvaluations(enrollment: Enrollment): boolean {
@@ -246,7 +251,6 @@ export class Report implements IReportGenerator {
     if (avgBeforeFinal >= 3.0 && avgAfterFinal !== null && avgAfterFinal >= 5.0) {
       return 'APPROVED_FINAL';
     }
-    
     if (avgBeforeFinal >= 3.0 && avgAfterFinal === null) {
       return 'IN_FINAL';
     }
