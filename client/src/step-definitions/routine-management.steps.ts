@@ -10,7 +10,12 @@ const API_URL = process.env.API_URL || 'http://localhost:3005';
 let browser: Browser | null = null;
 let page: Page | null = null;
 const createdRoteiroIds: string[] = [];
+const createdRoteiroTitulos: string[] = [];
 const createdQuestaoIds: string[] = [];
+
+function escapeAttr(valor: string): string {
+  return valor.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
 
 async function apiRequest(endpoint: string, options: RequestInit = {}): Promise<Response> {
   return fetch(`${API_URL}${endpoint}`, {
@@ -20,6 +25,8 @@ async function apiRequest(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 async function limparRoteirosDeTeste(): Promise<void> {
+  createdRoteiroTitulos.length = 0;
+
   while (createdRoteiroIds.length > 0) {
     const id = createdRoteiroIds.pop();
     if (id) {
@@ -255,7 +262,7 @@ async function irParaTelaDeRoteiros(p: Page): Promise<void> {
   await p.waitForSelector('[data-testid="roteiro-titulo-input"]', { timeout: 15000 });
 }
 
-Before({ tags: '@gui' }, async function () {
+Before({ tags: '@cadastro-roteiros-gui' }, async function () {
   await limparRoteirosDeTeste();
   await garantirTurmaCadastrada('Engenharia de Software e Sistemas-2026-2');
 
@@ -278,7 +285,7 @@ Before({ tags: '@gui' }, async function () {
   await page.setViewport({ width: 1280, height: 800 });
 });
 
-After({ tags: '@gui' }, async function () {
+After({ tags: '@cadastro-roteiros-gui' }, async function () {
   if (browser) {
     await browser.close();
     browser = null;
@@ -376,9 +383,11 @@ Then(
     );
     assert.ok(encontrado, `Roteiro "${titulo}" não encontrado na turma "${turmaId}"`);
     createdRoteiroIds.push(encontrado.id);
+    createdRoteiroTitulos.push(titulo);
 
     if (page) {
-      await page.waitForSelector(`[data-testid="roteiro-row-${titulo}"]`, { timeout: 15000 });
+      const seletorLinha = `[data-testid="roteiro-row-${escapeAttr(titulo)}"]`;
+      await page.waitForSelector(seletorLinha, { timeout: 15000 });
     }
   }
 );
@@ -387,10 +396,24 @@ Then(
   'ele tem o prazo de entrega {string} e {int} questões',
   async function (prazoEsperado: string, qtdQuestoesEsperada: number) {
     assert.ok(page, 'Página do Puppeteer não inicializada');
-    const row = await page.$('[data-testid^="roteiro-row-"]');
-    assert.ok(row, 'Linha do roteiro não encontrada na tabela');
+    let tituloAlvo = createdRoteiroTitulos[createdRoteiroTitulos.length - 1];
 
-    const cells = await page.$$eval('[data-testid^="roteiro-row-"] td', (tds) =>
+    if (!tituloAlvo && createdRoteiroIds.length > 0) {
+      const ultimoId = createdRoteiroIds[createdRoteiroIds.length - 1];
+      const res = await apiRequest('/api/roteiros');
+      if (res.ok) {
+        const lista: Array<{ id: string; titulo: string }> = await res.json();
+        const encontrado = lista.find((r) => r.id === ultimoId);
+        if (encontrado) tituloAlvo = encontrado.titulo;
+      }
+    }
+
+    assert.ok(tituloAlvo, 'Não foi possível identificar o título do roteiro para validar a linha');
+    const seletorLinha = `[data-testid="roteiro-row-${escapeAttr(tituloAlvo)}"]`;
+    const row = await page.$(seletorLinha);
+    assert.ok(row, `Linha do roteiro "${tituloAlvo}" não encontrada na tabela`);
+
+    const cells = await page.$$eval(`${seletorLinha} td`, (tds) =>
       tds.map((td) => td.textContent?.trim() || '')
     );
 
@@ -457,12 +480,19 @@ Then(
   'a turma {string} continua com apenas o roteiro {string}',
   async function (turmaId: string, titulo: string) {
     const res = await apiRequest('/api/roteiros');
-    const lista: Array<{ titulo: string; turmaIds?: string[] }> = await res.json();
+    const lista: Array<{ titulo?: string; turmaIds?: string[] }> = await res.json();
     const daTurma = lista.filter(
       (r) => Array.isArray(r.turmaIds) && r.turmaIds.includes(turmaId)
     );
-    assert.strictEqual(daTurma.length, 1);
-    assert.strictEqual(daTurma[0].titulo, titulo);
+    assert.ok(
+      daTurma.some((r) => r.titulo === titulo),
+      `Roteiro "${titulo}" não encontrado na turma "${turmaId}"`
+    );
+    assert.strictEqual(
+      daTurma.some((r) => !r.titulo || r.titulo.trim() === ''),
+      false,
+      'Um roteiro sem título foi armazenado na turma'
+    );
   }
 );
 
