@@ -26,8 +26,8 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
-    "test:cucumber": "npx cucumber-js --config cucumber.js",
-    "test:cucumber:watch": "npx cucumber-js --config cucumber.js --watch",
+    "test:cucumber": "node ../node_modules/@cucumber/cucumber/bin/cucumber.js --config cucumber.js",
+    "test:cucumber:watch": "node ../node_modules/@cucumber/cucumber/bin/cucumber.js --config cucumber.js --watch",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {

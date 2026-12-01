@@ -46,6 +46,12 @@ Open http://localhost:3004 and use the three tabs: **Students** (register, edit
 and remove students, filtering by class), **Classes** (create classes and enroll
 students) and **Evaluations** (grade each learning goal with MANA, MPA or MA).
 
+The **Classes** tab also provides **Class Correlations**. Select classes as the
+data set, then select two different variables—such as Requirements and Overall
+average—to measure their relationship across the selected students. The result
+uses Pearson's correlation coefficient and includes a plain-language
+interpretation.
+
 To start only one of them, run `npm run server` or `npm run client`. In VS Code,
 "Run and Debug" → "Launch Full Stack" starts both with the debugger attached.
 
@@ -78,14 +84,30 @@ npm run test:client   # client only: components and services (Jest + Testing Lib
 Coverage report for the server: `npm run test:coverage --prefix server`, then
 open `server/coverage/index.html`.
 
-The acceptance tests are separate, because they exercise the running system
-through its interface and through its API with Cucumber and Puppeteer. Start the
-application first, and then, in another terminal:
+The acceptance tests are separate. The report has three complementary suites:
+
+| Tag | Scope | Instructions |
+| --- | --- | --- |
+| `@report-gui` | Real browser, controlled HTTP fixtures | [GUI tests](client/REPORT_GUI_TESTING.md) |
+| `@report-service` | Real Express API and domain (Supertest) | [Service tests](server/REPORT_SERVICE_TESTING.md) |
+| `@report-e2e` | Real browser and HTTP API, isolated in memory | [End-to-end tests](client/REPORT_E2E_TESTING.md) |
+
+The report suites use the explicit `report` Cucumber profile so the team's
+existing default and correlation profiles remain separate. To run all 47 report
+cases, prepare the dedicated E2E build and start the normal development client
+in another terminal (the report suites do not need the development API):
 
 ```bash
-npm run dev           # terminal 1: client and server running
-npm run test:cucumber # terminal 2: the acceptance tests
+BUILD_PATH=build-report-e2e REACT_APP_API_URL=. npm run build --prefix client
+npm run client # terminal 1
+npm run test:cucumber --prefix client -- --profile report --tags "@report-gui or @report-service or @report-e2e" # terminal 2
 ```
+
+The original `features/report.feature` is retained as a historical specification,
+not part of the implemented report acceptance suite. The current scenarios are
+in `client/src/features/`. The other features may modify data in the development
+server; use disposable academic data when running them. The default
+`npm run test:cucumber` remains the student-management suite.
 
 `client/CUCUMBER_TESTING.md` and `server/JEST_TESTING.md` describe how to write
 new tests of each kind.
@@ -201,7 +223,7 @@ always returned formatted as `000.000.000-00`. A class is identified by
 | `POST`   | `/api/classes`                | Creates a class (`topic`, `semester`, `year`)   |
 | `PUT`    | `/api/classes/:id`            | Updates `topic`, `semester` and `year`          |
 | `DELETE` | `/api/classes/:id`            | Removes a class                                 |
-| `GET`    | `/api/classes/:id/report`     | Statistics report (not implemented yet)         |
+| `GET`    | `/api/classes/:id/report`     | Class performance statistics (400 without grades, 404 if not found) |
 | `POST`   | `/api/classes/gradeImport/:id`| Grade import (not implemented yet, answers 501) |
 
 ### Enrollments and evaluations
