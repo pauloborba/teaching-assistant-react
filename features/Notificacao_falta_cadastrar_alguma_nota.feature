@@ -312,7 +312,7 @@ Feature: Notificações de pendências no lançamento de notas
   
    @service
    # DDD (regra central representada): Class consulta as metas da aba Avaliações nas matrículas e identifica as notas ainda ausentes.
-   # Validação: completa (Jest, Class.test.ts).
+   # Validação: completa (Jest, IdentificacaoPendencias.test.ts).
    Scenario: Identificação correta das notas pendentes
       Given a turma "2026.2 de ESS" possui apenas os alunos matriculados "João da Silva" e "Maria Souza"
       And as notas registradas nas metas da aba Avaliações são
