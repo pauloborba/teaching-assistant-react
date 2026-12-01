@@ -22,7 +22,13 @@
     "@badeball/cypress-cucumber-preprocessor": "^28.0.1",
     "@bahmutov/cypress-esbuild-preprocessor": "^2.2.8",
     "concurrently": "^8.2.2",
-    "cypress": "^16.4.0"
+    "cucumber-html-reporter": "^7.2.1",
+    "cucumber-pretty": "^6.0.1",
+    "cypress": "^16.4.0",
+    "cypress-cucumber-preprocessor": "^4.3.1",
+    "cypress-xpath": "^2.0.1",
+    "typescript": "^7.0.2",
+    "webpack": "^5.112.2"
   },
   "keywords": [
     "react",
@@ -37,5 +43,8 @@
   "workspaces": [
     "client",
     "server"
-  ]
+  ],
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
 }

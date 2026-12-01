@@ -31,6 +31,7 @@ async function startTestApi(): Promise<null> {
     env: {
       ...process.env,
       PORT: '3005',
+      TS_NODE_COMPILER: path.join(serverDirectory, 'node_modules/typescript/lib/typescript.js'),
       TS_NODE_PROJECT: path.join(serverDirectory, 'tsconfig.json')
     },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -81,6 +82,12 @@ async function stopTestApi(): Promise<null> {
 }
 
 export default defineConfig({
+  component: {
+    devServer: {
+      framework: 'react',
+      bundler: 'webpack'
+    }
+  },
   e2e: {
     baseUrl: 'http://localhost:3004',
     specPattern: 'cypress/e2e/**/*.feature',
@@ -91,6 +98,7 @@ export default defineConfig({
         startTestApi,
         stopTestApi
       });
+      on('after:run', stopTestApi);
       on(
         'file:preprocessor',
         createBundler({
