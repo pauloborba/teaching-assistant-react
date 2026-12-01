@@ -14,10 +14,15 @@
     "test:server": "npm test --prefix server",
     "test:client": "CI=true npm test --prefix client",
     "test:cucumber": "npm run test:cucumber --prefix client",
-    "test:correlation-api": "npm run test:cucumber --prefix client -- --profile correlation-api"
+    "test:correlation": "cypress run --spec \"cypress/e2e/correlation*.feature\"",
+    "test:correlation:gui": "cypress run --spec \"cypress/e2e/correlation-gui.feature,cypress/e2e/correlations.feature\"",
+    "test:correlation-api": "cypress run --spec cypress/e2e/correlation-api.feature"
   },
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "@badeball/cypress-cucumber-preprocessor": "^28.0.1",
+    "@bahmutov/cypress-esbuild-preprocessor": "^2.2.8",
+    "concurrently": "^8.2.2",
+    "cypress": "^16.4.0"
   },
   "keywords": [
     "react",

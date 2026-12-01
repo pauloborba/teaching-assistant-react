@@ -98,26 +98,30 @@ new tests of each kind.
 
 ### Correlation tests
 
-Run the correlation API tests with:
-
-```bash
-npm run test:correlation-api
-```
-
 For the visual tests, start the client in one terminal:
 
 ```bash
 npm start --prefix client
 ```
 
-Then run the GUI scenarios in another terminal:
+Run all correlation tests in another terminal:
 
 ```bash
-GUI_WATCH=1 npm run test:cucumber --prefix client -- --profile correlacao
+npm run test:correlation
 ```
 
-The GUI scenarios start their own API server for each run and open a visible,
-slowed-down browser.
+To run only the visual tests with a visible browser:
+
+```bash
+npm run test:correlation:gui -- --headed
+```
+
+The visual scenarios pause for 500 ms after each step. Adjust the `cy.wait(500)`
+in the GUI step-definition files under `cypress/e2e/` to change the delay.
+
+The tests start an isolated API server for each scenario, so they do not
+modify `server/data/app-data.json`. Run only the API tests with
+`npm run test:correlation-api`; they do not require the client to be running.
 
 ## Deploying for free on Render
 

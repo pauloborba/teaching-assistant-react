@@ -1,3 +1,4 @@
+@correlation-api
 Feature: API de correlação entre turmas
   As a client of the teaching assistant API
   I want to request correlations between class results
