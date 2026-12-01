@@ -1,7 +1,7 @@
 import { Given, When, Then, Before, After, setDefaultTimeout } from '@cucumber/cucumber';
 import expect from 'expect';
 import {
-  serverUrl, parseNumero, cadastrarResultado, removerResultados,
+  serverUrl, parseTurma, parseNumero, cadastrarResultado, removerResultados,
   verificarResultado, verificarSemResultados, verificarNenhumaTurmaPassadaComResultados, limparDadosDeTeste
 } from './relatorio-roteiro-helpers';
 
@@ -24,9 +24,10 @@ After({ tags: '@relatorio-servico' }, async function () {
 
 async function pedirRelatorio(roteiro: string, turmaAtual: string, passadas: string[]): Promise<void> {
   const params = new URLSearchParams();
-  params.append('turmaAtual', turmaAtual);
+  // Pelo contrato de roteiros, as turmas vão pelo id ("ESS-2026-2") e o roteiro pelo título
+  params.append('turmaAtual', parseTurma(turmaAtual).id);
   params.append('roteiro', roteiro);
-  passadas.forEach(nome => params.append('passadas', nome));
+  passadas.forEach(nome => params.append('passadas', parseTurma(nome).id));
 
   const response = await fetch(`${serverUrl}/api/relatorio-roteiro?${params.toString()}`);
   respostaStatus = response.status;

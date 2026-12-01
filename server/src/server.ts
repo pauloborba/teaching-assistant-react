@@ -19,6 +19,7 @@ import * as path from 'path';
 import { EspecificacaoDoCalculoDaMedia, DEFAULT_ESPECIFICACAO_DO_CALCULO_DA_MEDIA } from './models/EspecificacaoDoCalculoDaMedia';
 import { RoteiroAluno } from './models/RoteiroAluno';
 import { RoteiroAlunoList } from './models/RoteiroAlunoList';
+import { RespostaQuestao } from './models/RespostaQuestao';
 import {
   RoteiroAlunoService,
   MENSAGEM_ROTEIRO_NAO_ENCONTRADO,
@@ -917,6 +918,46 @@ app.get('/api/relatorio-roteiro', (req: Request, res: Response) => {
     res.status(400).json({ error: (error as Error).message });
   }
 });
+
+// Apoio aos testes de aceitação do relatório (Cucumber e Cypress), desligado em produção.
+// O relatório lê as respostas corrigidas dos alunos (roteirosAlunos). Enquanto "Corrigir roteiros"
+// não existe, os testes gravam essas respostas por aqui, como o cadastro direto autorizado pelo professor.
+if (process.env.NODE_ENV !== 'production') {
+  const UM_DIA = 24 * 60 * 60 * 1000;
+
+  // POST /api/relatorio-roteiro/teste/respostas-corrigidas
+  // body: { roteiroId, studentCPF, turmaId, notas: number[] (uma por questão, na ordem do roteiro), diasAteEnvio }
+  app.post('/api/relatorio-roteiro/teste/respostas-corrigidas', (req: Request, res: Response) => {
+    try {
+      const { roteiroId, studentCPF, turmaId, notas, diasAteEnvio } = req.body;
+
+      const roteiroDoTeste = roteiroList.findById(roteiroId);
+      if (!roteiroDoTeste) {
+        return res.status(404).json({ error: 'Roteiro não encontrado' });
+      }
+
+      const questaoIds = roteiroDoTeste.getQuestaoIds();
+      if (!Array.isArray(notas) || notas.length !== questaoIds.length) {
+        return res.status(400).json({ error: 'Informe uma nota para cada questão do roteiro' });
+      }
+
+      const respostas = questaoIds.map((questaoId, i) => new RespostaQuestao(questaoId, 'resposta', 0, notas[i]));
+      const dataEnvio = new Date(Date.parse(roteiroDoTeste.getDataAbertura()) + Number(diasAteEnvio) * UM_DIA);
+      roteiroAlunoList.add(new RoteiroAluno(roteiroId, cleanCPF(studentCPF || ''), turmaId, 'enviado', dataEnvio, respostas));
+      res.status(201).send();
+    } catch (error) {
+      res.status(400).json({ error: (error as Error).message });
+    }
+  });
+
+  // DELETE /api/relatorio-roteiro/teste/respostas-corrigidas/:roteiroId - Apaga as respostas do roteiro
+  app.delete('/api/relatorio-roteiro/teste/respostas-corrigidas/:roteiroId', (req: Request, res: Response) => {
+    const outras = roteiroAlunoList.getAll().filter(ra => ra.getRoteiroId() !== req.params.roteiroId);
+    roteiroAlunoList.clear();
+    outras.forEach(ra => roteiroAlunoList.add(ra));
+    res.status(204).send();
+  });
+}
 
 // Rotas de apoio aos testes de aceitação (não existem em produção)
 if (process.env.NODE_ENV !== 'production') {
