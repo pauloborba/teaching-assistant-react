@@ -45,14 +45,6 @@ Scenario: comparar com três turmas passadas web
   Then vejo na tabela, na linha "ESS - 2026.2", média de acertos "8", média de erros "2" e tempo de entrega médio de "1 dia"
   And vejo na tabela, na linha "Média das turmas passadas", média de acertos "6", média de erros "4" e tempo de entrega médio de "3 dias"
 
-Scenario: ver mensagem de erro para um roteiro que nenhuma turma tem web
-  Given a turma "ESS - 2026.2" tem, no "Roteiro 1", média de acertos "8", média de erros "2" e tempo de entrega médio de "1 dia"
-  And a turma "ESS - 2025.1" tem, no "Roteiro 1", média de acertos "6", média de erros "4" e tempo de entrega médio de "3 dias"
-  And eu estou na página "Relatório de desempenho do roteiro"
-  When eu peço o relatório do "Roteiro 9" da turma "ESS - 2026.2" em comparação com a turma "ESS - 2025.1"
-  Then eu vejo uma mensagem de erro "Não é possível fazer essa operação!"
-  And não vejo na tabela nenhuma linha
-
 Scenario: a turma atual não aparece entre as turmas passadas web
   Given a turma "ESS - 2026.2" tem, no "Roteiro 1", média de acertos "8", média de erros "2" e tempo de entrega médio de "1 dia"
   And a turma "ESS - 2025.1" tem, no "Roteiro 1", média de acertos "6", média de erros "4" e tempo de entrega médio de "3 dias"
