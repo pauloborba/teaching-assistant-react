@@ -17,7 +17,7 @@ import { AverageCalculationSpecification } from '../models/AverageCalculationSpe
  *   "classes": [{
  *     "topic", "semester", "year", "averageCalculationSpecification",
  *     "selfAssessmentRequest": { "deadline", "sentDate" } (yyyy-mm-dd) or null,
- *     "discrepancyThreshold" (integer from 0 to 2),
+ *     "discrepancyThreshold" (integer from 0 to 1),
  *     "enrollments": [{
  *       "studentCPF" (11 digits), "evaluations": [{ "goal", "grade" }],
  *       "selfAssessments": [{ "goal", "grade" }],

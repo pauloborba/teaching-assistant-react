@@ -42,7 +42,7 @@
         }
       },
       "selfAssessmentRequest": null,
-      "discrepancyThreshold": 2,
+      "discrepancyThreshold": 1,
       "enrollments": [
         {
           "studentCPF": "11111111111",
@@ -153,7 +153,7 @@
         }
       },
       "selfAssessmentRequest": null,
-      "discrepancyThreshold": 2,
+      "discrepancyThreshold": 1,
       "enrollments": [
         {
           "studentCPF": "22222222222",

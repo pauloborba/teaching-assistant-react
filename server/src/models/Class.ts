@@ -7,10 +7,13 @@ import { EVALUATION_GOALS, Evaluation, Grade, isGoal, isGrade } from './Evaluati
 import { cleanCPF } from './CPF';
 
 /** The discrepancy threshold of a class until the professor changes it. */
-export const DEFAULT_DISCREPANCY_THRESHOLD = 2;
+export const DEFAULT_DISCREPANCY_THRESHOLD = 1;
 
-/** The greatest discrepancy threshold a class accepts. */
-export const MAX_DISCREPANCY_THRESHOLD = 2;
+/**
+ * The greatest discrepancy threshold a class accepts. The grades are two
+ * levels apart at most, so a greater threshold could never be exceeded.
+ */
+export const MAX_DISCREPANCY_THRESHOLD = 1;
 
 /**
  * A class (offering of a course) given in a semester of a year, identified by
@@ -18,10 +21,10 @@ export const MAX_DISCREPANCY_THRESHOLD = 2;
  * their averages are computed and, once the professor makes it, the request
  * for the students' self-assessment. A student is enrolled at most once.
  *
- * The discrepancy threshold is the largest discrepancy between the
- * self-assessment and the professor's grades that the class tolerates: a
- * student whose discrepancy is greater than it is discrepant. It is an
- * integer from 0 to MAX_DISCREPANCY_THRESHOLD.
+ * The discrepancy threshold is the largest divergence between the
+ * self-assessment grade and the professor's grade of a goal that the class
+ * tolerates: a student with a goal whose divergence is greater than it is
+ * discrepant. It is an integer from 0 to MAX_DISCREPANCY_THRESHOLD.
  */
 export class Class {
   private topic: string;

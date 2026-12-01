@@ -197,7 +197,7 @@ describe('Class', () => {
       year: 2025,
       averageCalculationSpecification: DEFAULT_AVERAGE_CALCULATION_SPECIFICATION.toJSON(),
       selfAssessmentRequest: null,
-      discrepancyThreshold: 2,
+      discrepancyThreshold: 1,
       enrollments: [new Enrollment(ana()).toJSON()]
     });
   });
