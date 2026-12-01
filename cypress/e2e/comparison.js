@@ -1,5 +1,28 @@
 import { Before, After, Given, When, Then } from '@badeball/cypress-cucumber-preprocessor';
 
+const COMMAND_DELAY_MS = 800;
+const SLOWED_COMMANDS = ['visit', 'click', 'select', 'type', 'clear', 'trigger'];
+
+if (!Cypress._comparisonCommandDelayRegistered) {
+  Cypress._comparisonCommandDelayRegistered = true;
+
+  SLOWED_COMMANDS.forEach((command) => {
+    Cypress.Commands.overwrite(command, (originalFn, ...args) => {
+      const origVal = originalFn(...args);
+
+      if (COMMAND_DELAY_MS <= 0) {
+        return origVal;
+      }
+
+      return new Cypress.Promise((resolve) => {
+        setTimeout(() => {
+          resolve(origVal);
+        }, COMMAND_DELAY_MS);
+      });
+    });
+  });
+}
+
 const API_BASE = 'http://localhost:3005/api';
 const CLASSES_URL = `${API_BASE}/classes`;
 const STUDENTS_URL = `${API_BASE}/students`;
