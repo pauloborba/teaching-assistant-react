@@ -1,6 +1,6 @@
 import { Class } from '../models/Class';
 import { Enrollment } from '../models/Enrollment';
-import { EVALUATION_GOALS, Grade, gradeLevel } from '../models/Evaluation';
+import { EVALUATION_GOALS, Goal, Grade, gradeLevel } from '../models/Evaluation';
 
 /** Why the discrepancy of a student could not be computed. */
 export type MissingGrades =
@@ -15,10 +15,21 @@ interface StudentData {
   email: string;
 }
 
+/** A goal whose divergence is greater than the discrepancy threshold of the class. */
+export interface DiscrepantGoal {
+  goal: Goal;
+  /** The number of levels between the self-assessment grade and the professor grade of the goal. */
+  divergence: number;
+}
+
 export interface StudentDiscrepancy {
   student: StudentData;
+  /** The number of discrepant goals. */
   discrepancy: number;
+  /** Whether at least one goal is discrepant. */
   discrepant: boolean;
+  /** The discrepant goals, in the order of the goals of the class. */
+  discrepantGoals: DiscrepantGoal[];
 }
 
 export interface UncomputableStudent {
@@ -45,10 +56,12 @@ type GradesByGoal = Map<string, Grade>;
  * the professor assigned (service). It only reads the class.
  *
  * The divergence of a goal is the number of levels between the two grades
- * (MANA, MPA, MA), and only goals that have both grades count. The
- * discrepancy of a student is the sum of the divergences, and the student is
- * discrepant when it is greater than the discrepancy threshold of the class.
- * A student with no goal graded by both has no discrepancy to compute.
+ * (MANA, MPA, MA), and only goals that have both grades count. A goal is
+ * discrepant when its divergence is greater than the discrepancy threshold of
+ * the class, and a student is discrepant when at least one goal is: the
+ * divergences of different goals are not added up. The discrepancy of a
+ * student is the number of discrepant goals. A student with no goal graded by
+ * both has no discrepancy to compute.
  */
 export class DiscrepancyAnalyzer {
   analyze(classObj: Class): DiscrepancyReport {
@@ -58,15 +71,19 @@ export class DiscrepancyAnalyzer {
 
     for (const enrollment of classObj.getEnrollments()) {
       const student = enrollment.getStudent().toJSON();
-      const discrepancy = this.discrepancyOf(enrollment);
+      const discrepancy = this.discrepancyOf(enrollment, threshold);
       if (discrepancy.kind === 'computed') {
-        students.push({ student, discrepancy: discrepancy.value, discrepant: discrepancy.value > threshold });
+        const { discrepantGoals } = discrepancy;
+        students.push({ student, discrepancy: discrepantGoals.length, discrepant: discrepantGoals.length > 0, discrepantGoals });
       } else {
         uncomputable.push({ student, missing: discrepancy.missing });
       }
     }
 
-    students.sort((a, b) => b.discrepancy - a.discrepancy || a.student.name.localeCompare(b.student.name));
+    students.sort((a, b) =>
+      b.discrepancy - a.discrepancy
+      || greatestDivergence(b) - greatestDivergence(a)
+      || a.student.name.localeCompare(b.student.name));
 
     const discrepantCount = students.filter(s => s.discrepant).length;
     return {
@@ -79,23 +96,26 @@ export class DiscrepancyAnalyzer {
     };
   }
 
-  private discrepancyOf(enrollment: Enrollment):
-    { kind: 'computed'; value: number } | { kind: 'missing'; missing: MissingGrades } {
+  private discrepancyOf(enrollment: Enrollment, threshold: number):
+    { kind: 'computed'; discrepantGoals: DiscrepantGoal[] } | { kind: 'missing'; missing: MissingGrades } {
     const professor = this.gradesByGoal(enrollment.getEvaluations());
     const self = this.gradesByGoal(enrollment.getSelfAssessments());
 
-    let value = 0;
+    const discrepantGoals: DiscrepantGoal[] = [];
     let goalsInCommon = 0;
     for (const goal of EVALUATION_GOALS) {
       const professorGrade = professor.get(goal);
       const selfGrade = self.get(goal);
       if (professorGrade !== undefined && selfGrade !== undefined) {
-        value += Math.abs(gradeLevel(selfGrade) - gradeLevel(professorGrade));
+        const divergence = Math.abs(gradeLevel(selfGrade) - gradeLevel(professorGrade));
+        if (divergence > threshold) {
+          discrepantGoals.push({ goal, divergence });
+        }
         goalsInCommon++;
       }
     }
     if (goalsInCommon > 0) {
-      return { kind: 'computed', value };
+      return { kind: 'computed', discrepantGoals };
     }
 
     if (professor.size === 0 && self.size === 0) {
@@ -120,4 +140,9 @@ export class DiscrepancyAnalyzer {
     }
     return grades;
   }
+}
+
+/** The greatest divergence among the discrepant goals of a student; 0 when there is none. */
+function greatestDivergence(student: StudentDiscrepancy): number {
+  return Math.max(0, ...student.discrepantGoals.map(goal => goal.divergence));
 }

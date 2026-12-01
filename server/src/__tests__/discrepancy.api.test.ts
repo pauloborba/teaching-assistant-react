@@ -57,8 +57,11 @@ describe('GET /api/classes/:classId/discrepancies', () => {
     expect(response.body).toEqual({
       discrepancyThreshold: 1,
       students: [
-        { student: carlos, discrepancy: 4, discrepant: true },
-        { student: beatriz, discrepancy: 0, discrepant: false }
+        {
+          student: carlos, discrepancy: 2, discrepant: true,
+          discrepantGoals: [{ goal: 'Requirements', divergence: 2 }, { goal: 'Tests', divergence: 2 }]
+        },
+        { student: beatriz, discrepancy: 0, discrepant: false, discrepantGoals: [] }
       ],
       uncomputable: [{ student: maria, missing: 'professor grades' }],
       discrepantCount: 1,
@@ -67,11 +70,11 @@ describe('GET /api/classes/:classId/discrepancies', () => {
     });
   });
 
-  test('uses the default threshold of 2 until it is changed', async () => {
+  test('uses the default threshold of 1 until it is changed', async () => {
     await enroll(carlos, { Requirements: 'MANA', Tests: 'MPA' }, { Requirements: 'MPA', Tests: 'MA' });
     const response = await request(app).get(DISCREPANCIES_PATH).expect(200);
-    expect(response.body.discrepancyThreshold).toBe(2);
-    expect(response.body.students).toEqual([{ student: carlos, discrepancy: 2, discrepant: false }]);
+    expect(response.body.discrepancyThreshold).toBe(1);
+    expect(response.body.students).toEqual([{ student: carlos, discrepancy: 0, discrepant: false, discrepantGoals: [] }]);
   });
 
   test('does not change the grades nor ask for the state to be saved', async () => {
@@ -98,17 +101,18 @@ describe('PUT /api/classes/:classId/discrepancy-threshold', () => {
     await enroll(carlos, { Requirements: 'MPA', Tests: 'MPA' }, { Requirements: 'MA', Tests: 'MA' });
     expect((await request(app).get(DISCREPANCIES_PATH)).body.discrepantCount).toBe(0);
 
-    const response = await request(app).put(THRESHOLD_PATH).send({ threshold: 1 }).expect(200);
-    expect(response.body).toEqual({ discrepancyThreshold: 1 });
-    expect((await request(app).get('/api/classes')).body[0].discrepancyThreshold).toBe(1);
+    const response = await request(app).put(THRESHOLD_PATH).send({ threshold: 0 }).expect(200);
+    expect(response.body).toEqual({ discrepancyThreshold: 0 });
+    expect((await request(app).get('/api/classes')).body[0].discrepancyThreshold).toBe(0);
     expect((await request(app).get(DISCREPANCIES_PATH)).body.discrepantCount).toBe(1);
   });
 
-  test('accepts the two ends of the range, 0 and 2', async () => {
+  test('accepts the two ends of the range, 0 and 1', async () => {
+    await request(app).put(THRESHOLD_PATH).send({ threshold: 1 }).expect(200);
     await request(app).put(THRESHOLD_PATH).send({ threshold: 0 }).expect(200);
     expect((await request(app).get('/api/classes')).body[0].discrepancyThreshold).toBe(0);
-    await request(app).put(THRESHOLD_PATH).send({ threshold: 2 }).expect(200);
-    expect((await request(app).get('/api/classes')).body[0].discrepancyThreshold).toBe(2);
+    await request(app).put(THRESHOLD_PATH).send({ threshold: 1 }).expect(200);
+    expect((await request(app).get('/api/classes')).body[0].discrepancyThreshold).toBe(1);
   });
 
   test('asks for the state to be saved only when the threshold changes', async () => {
@@ -122,25 +126,25 @@ describe('PUT /api/classes/:classId/discrepancy-threshold', () => {
   });
 
   test('rejects a threshold that is not a non-negative integer, keeping the one the class has', async () => {
-    await request(app).put(THRESHOLD_PATH).send({ threshold: 1 }).expect(200);
-    for (const body of [{ threshold: -1 }, { threshold: 1.5 }, { threshold: '2' }, { threshold: null }, {}]) {
+    await request(app).put(THRESHOLD_PATH).send({ threshold: 0 }).expect(200);
+    for (const body of [{ threshold: -1 }, { threshold: 0.5 }, { threshold: '1' }, { threshold: null }, {}]) {
       const response = await request(app).put(THRESHOLD_PATH).send(body).expect(400);
       expect(response.body).toEqual({ error: 'The threshold must be a non-negative integer' });
     }
-    expect((await request(app).get('/api/classes')).body[0].discrepancyThreshold).toBe(1);
+    expect((await request(app).get('/api/classes')).body[0].discrepancyThreshold).toBe(0);
   });
 
-  test('rejects a threshold above 2, keeping the one the class has, and saves nothing', async () => {
-    await request(app).put(THRESHOLD_PATH).send({ threshold: 1 }).expect(200);
+  test('rejects a threshold above 1, keeping the one the class has, and saves nothing', async () => {
+    await request(app).put(THRESHOLD_PATH).send({ threshold: 0 }).expect(200);
     await new Promise(resolve => setImmediate(resolve));
     const savesBefore = saves;
-    for (const threshold of [3, 12, 100]) {
+    for (const threshold of [2, 3, 12, 100]) {
       const response = await request(app).put(THRESHOLD_PATH).send({ threshold }).expect(400);
-      expect(response.body).toEqual({ error: 'The threshold must be at most 2' });
+      expect(response.body).toEqual({ error: 'The threshold must be at most 1' });
     }
     await new Promise(resolve => setImmediate(resolve));
     expect(saves).toBe(savesBefore);
-    expect((await request(app).get('/api/classes')).body[0].discrepancyThreshold).toBe(1);
+    expect((await request(app).get('/api/classes')).body[0].discrepancyThreshold).toBe(0);
   });
 
   test('reports an unknown class as not found', async () => {

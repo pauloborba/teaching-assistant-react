@@ -20,7 +20,7 @@ const getDiscrepancies = discrepancyService.getDiscrepancies as jest.Mock;
 
 /** What the server tells when nobody is discrepant: the panel then shows no table of students. */
 const noDiscrepancy: DiscrepancyReport = {
-  discrepancyThreshold: 2, students: [], uncomputable: [], discrepantCount: 0, computableCount: 0, discrepantPercentage: 0
+  discrepancyThreshold: 1, students: [], uncomputable: [], discrepantCount: 0, computableCount: 0, discrepantPercentage: 0
 };
 
 describe('Evaluations', () => {
@@ -118,7 +118,7 @@ describe('Evaluations', () => {
     const user = userEvent.setup();
     getDiscrepancies.mockResolvedValue({
       ...noDiscrepancy,
-      students: [{ student: ana, discrepancy: 3, discrepant: true }],
+      students: [{ student: ana, discrepancy: 1, discrepant: true, discrepantGoals: [{ goal: 'Design', divergence: 2 }] }],
       discrepantCount: 1, computableCount: 1, discrepantPercentage: 100
     });
     render(<Evaluations onError={jest.fn()} />);

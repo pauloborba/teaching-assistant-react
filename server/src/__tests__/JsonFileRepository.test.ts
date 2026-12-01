@@ -37,7 +37,7 @@ describe('JsonFileRepository', () => {
     se.requestSelfAssessment('2026-10-20', '2026-10-08');
     enrollment.submitSelfAssessment([new Evaluation('Design', 'MPA')]);
     enrollment.recordSelfAssessmentReminder('2026-10-15');
-    se.setDiscrepancyThreshold(1);
+    se.setDiscrepancyThreshold(0);
     return { students, classes };
   };
 
@@ -63,7 +63,7 @@ describe('JsonFileRepository', () => {
         year: 2025,
         averageCalculationSpecification: DEFAULT_AVERAGE_CALCULATION_SPECIFICATION.toJSON(),
         selfAssessmentRequest: { deadline: '2026-10-20', sentDate: '2026-10-08' },
-        discrepancyThreshold: 1,
+        discrepancyThreshold: 0,
         enrollments: [{
           studentCPF: '12345678901',
           evaluations: [{ goal: 'Design', grade: 'MA' }],
@@ -96,7 +96,7 @@ describe('JsonFileRepository', () => {
     expect(enrollment.getLastSelfAssessmentReminder()).toBe('2026-10-15');
     expect(classes.findClassById('Software Engineering-2025-1')!.getSelfAssessmentRequest()?.toJSON())
       .toEqual({ deadline: '2026-10-20', sentDate: '2026-10-08' });
-    expect(classes.findClassById('Software Engineering-2025-1')!.getDiscrepancyThreshold()).toBe(1);
+    expect(classes.findClassById('Software Engineering-2025-1')!.getDiscrepancyThreshold()).toBe(0);
   });
 
   test('load gives the default discrepancy threshold to a class whose file has none', () => {
@@ -112,7 +112,7 @@ describe('JsonFileRepository', () => {
     const classes = new Classes();
     repository.load(new StudentSet(), classes);
     expect(classes.findClassById('SE-2025-1')!.getDiscrepancyThreshold()).toBe(DEFAULT_DISCREPANCY_THRESHOLD);
-    expect(DEFAULT_DISCREPANCY_THRESHOLD).toBe(2);
+    expect(DEFAULT_DISCREPANCY_THRESHOLD).toBe(1);
   });
 
   test('load drops an invalid discrepancy threshold, keeping the class with the default one', () => {
@@ -125,16 +125,18 @@ describe('JsonFileRepository', () => {
         { topic: 'B', semester: 1, year: 2025, discrepancyThreshold: '3', enrollments: [] },
         { topic: 'C', semester: 1, year: 2025, discrepancyThreshold: 0, enrollments: [] },
         { topic: 'D', semester: 1, year: 2025, discrepancyThreshold: 3, enrollments: [] },
-        { topic: 'E', semester: 1, year: 2025, discrepancyThreshold: 1, enrollments: [] }
+        { topic: 'E', semester: 1, year: 2025, discrepancyThreshold: 1, enrollments: [] },
+        { topic: 'F', semester: 1, year: 2025, discrepancyThreshold: 2, enrollments: [] }
       ]
     }));
     const classes = new Classes();
     repository.load(new StudentSet(), classes);
-    expect(classes.getAllClasses().map(c => c.getDiscrepancyThreshold())).toEqual([2, 2, 0, 2, 1]);
-    expect(consoleError).toHaveBeenCalledTimes(3);
+    expect(classes.getAllClasses().map(c => c.getDiscrepancyThreshold())).toEqual([1, 1, 0, 1, 1, 1]);
+    expect(consoleError).toHaveBeenCalledTimes(4);
     expect(consoleError).toHaveBeenCalledWith('Error loading the discrepancy threshold of class A:', expect.any(Error));
     // A threshold above the maximum, as in a file written by hand, is dropped too
     expect(consoleError).toHaveBeenCalledWith('Error loading the discrepancy threshold of class D:', expect.any(Error));
+    expect(consoleError).toHaveBeenCalledWith('Error loading the discrepancy threshold of class F:', expect.any(Error));
     consoleError.mockRestore();
   });
 

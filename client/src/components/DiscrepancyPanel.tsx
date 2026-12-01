@@ -19,9 +19,10 @@ interface DiscrepancyPanelProps {
 
 /**
  * The discrepancies of a class, shown above its table of grades: the students
- * whose self-assessment grades differ too much from the grades the professor
- * assigned (greatest discrepancy first), the students whose discrepancy could
- * not be computed, how many of the others are discrepant, and the discrepancy
+ * with a goal whose self-assessment grade differs from the grade the professor
+ * assigned by more than the discrepancy threshold (greatest discrepancy
+ * first), with those goals; the students whose discrepancy could not be
+ * computed, how many of the others are discrepant, and the discrepancy
  * threshold of the class, which the professor can change.
  */
 const DiscrepancyPanel: React.FC<DiscrepancyPanelProps> = ({ classId, refreshKey }) => {
@@ -97,7 +98,7 @@ const DiscrepancyPanel: React.FC<DiscrepancyPanelProps> = ({ classId, refreshKey
               data-testid="discrepancy-threshold-input"
               type="number"
               min={0}
-              max={2}
+              max={1}
               step={1}
               value={threshold}
               onChange={e => { setDraft(e.target.value); setMessage(null); }}
@@ -122,13 +123,15 @@ const DiscrepancyPanel: React.FC<DiscrepancyPanelProps> = ({ classId, refreshKey
                   <tr>
                     <th>Student</th>
                     <th>Discrepancy</th>
+                    <th>Goals</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {discrepant.map(({ student, discrepancy }) => (
+                  {discrepant.map(({ student, discrepancy, discrepantGoals }) => (
                     <tr key={student.cpf}>
                       <td>{student.name}</td>
                       <td>{discrepancy}</td>
+                      <td>{discrepantGoals.map(({ goal, divergence }) => `${goal} (${divergence})`).join(', ')}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -49,7 +49,7 @@ describe('Class endpoints', () => {
         }
       },
       selfAssessmentRequest: null,
-      discrepancyThreshold: 2,
+      discrepancyThreshold: 1,
       enrollments: []
     });
     const list = await request(app).get('/api/classes').expect(200);

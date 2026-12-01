@@ -1,12 +1,21 @@
 import { Student } from './Student';
 
+/** A goal whose divergence is greater than the discrepancy threshold of the class. */
+export interface DiscrepantGoal {
+  goal: string;
+  /** Number of levels between the self-assessment grade and the professor's grade of the goal */
+  divergence: number;
+}
+
 /** A student whose discrepancy could be computed. */
 export interface StudentDiscrepancy {
   student: Student;
-  /** Sum, over the goals that have both grades, of the levels between the self-assessment and the professor's grade */
+  /** Number of discrepant goals */
   discrepancy: number;
-  /** Whether the discrepancy is greater than the discrepancy threshold of the class */
+  /** Whether at least one goal is discrepant */
   discrepant: boolean;
+  /** The discrepant goals, in the order of the goals of the class */
+  discrepantGoals: DiscrepantGoal[];
 }
 
 /** A student whose discrepancy could not be computed, and the grades that are missing. */

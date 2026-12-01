@@ -50,9 +50,9 @@ self-assessment** (a student submits the grades they give themselves, at any
 time).
 
 Above the table of grades, **Evaluations** shows the discrepancies of the class:
-the students whose self-assessment differs too much from the professor's grades,
-and the threshold that decides it, which can be changed there. They are updated
-as the professor changes the grades.
+the students with a goal whose self-assessment grade differs too much from the
+professor's grade, which goals those are, and the threshold that decides it,
+which can be changed there. They are updated as the professor changes the grades.
 
 To start only one of them, run `npm run server` or `npm run client`. In VS Code,
 "Run and Debug" → "Launch Full Stack" starts both with the debugger attached.
@@ -234,17 +234,24 @@ always returned formatted as `000.000.000-00`. A class is identified by
 
 ### Discrepancies
 
-A student is *discrepant* when the sum, over the goals that have both a
-self-assessment grade and a professor grade, of the levels between the two
-grades (MANA < MPA < MA) is greater than the discrepancy threshold of the class
-(an integer from 0 to 2, which is 2 until the professor changes it). Students
-with no goal graded by both are reported apart, with what is missing, and do not
-count in the percentage.
+The *divergence* of a goal that has both a self-assessment grade and a professor
+grade is the number of levels between the two grades (MANA < MPA < MA). A goal is
+*discrepant* when its divergence is greater than the discrepancy threshold of the
+class (an integer from 0 to 1, which is 1 until the professor changes it), and a
+student is *discrepant* when at least one goal is: the divergences of different
+goals are not added up. The discrepancy of a student is its number of discrepant
+goals, and the response lists them (`discrepantGoals`, each with its
+`divergence`). Students with no goal graded by both are reported apart, with what
+is missing, and do not count in the percentage.
+
+A data file with a threshold the class does not accept (e.g. 2, which was valid
+in earlier versions) is still loaded: the class gets the default threshold and
+the error is written to the console.
 
 | Method   | Path                                   | Description                                                                 |
 | -------- | -------------------------------------- | --------------------------------------------------------------------------- |
-| `GET`    | `/api/classes/:id/discrepancies`       | Students with their discrepancy (greatest first), those whose discrepancy could not be computed, and the percentage of discrepant students. Changes nothing |
-| `PUT`    | `/api/classes/:id/discrepancy-threshold` | Changes the threshold (`threshold`, an integer from 0 to 2)               |
+| `GET`    | `/api/classes/:id/discrepancies`       | Students with their discrepancy and discrepant goals (most discrepant goals first), those whose discrepancy could not be computed, and the percentage of discrepant students. Changes nothing |
+| `PUT`    | `/api/classes/:id/discrepancy-threshold` | Changes the threshold (`threshold`, an integer from 0 to 1)               |
 
 A request that breaks a rule is answered with `400` (or `404` when something is
 not found) and a body `{"error": "..."}` explaining it. An unexpected failure is
