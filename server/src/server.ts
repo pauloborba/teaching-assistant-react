@@ -208,11 +208,16 @@ const loadDataFromFile = (): void => {
 // Test mode flag to disable file persistence
 const isTestMode = process.env.NODE_ENV === 'test';
 
+// Pausada pelos testes de aceitação, para não alterarem o arquivo de dados (ver /api/teste/iniciar)
+let persistenciaPausada = false;
+
 // Trigger save after any modification (async to not block operations)
 const triggerSave = (): void => {
-  if (!isTestMode) {
+  if (!isTestMode && !persistenciaPausada) {
     setImmediate(() => {
-      saveDataToFile();
+      if (!persistenciaPausada) {
+        saveDataToFile();
+      }
     });
   }
 };
@@ -913,6 +918,41 @@ app.get('/api/relatorio-roteiro', (req: Request, res: Response) => {
   }
 });
 
+// Rotas de apoio aos testes de aceitação (não existem em produção)
+if (process.env.NODE_ENV !== 'production') {
+  // Descarta o que está em memória e volta ao estado gravado no arquivo de dados
+  const recarregarDadosDoArquivo = (): void => {
+    studentSet.getAllStudents().forEach(student => studentSet.removeStudent(student.getCPF()));
+    classes.getAllClasses().forEach(classObj => classes.removeClass(classObj.getClassId()));
+    questaoList.clear();
+    roteiroList.clear();
+    roteiroAlunoList.clear();
+    loadDataFromFile();
+  };
+
+  // Início do cenário: pausa a gravação, para o teste não alterar o arquivo de dados
+  app.post('/api/teste/iniciar', (req: Request, res: Response) => {
+    recarregarDadosDoArquivo(); // descarta sobras de um teste interrompido
+    persistenciaPausada = true;
+    res.status(204).send();
+  });
+
+  // Fim do cenário: desfaz em memória tudo o que o teste fez e volta a gravar
+  app.post('/api/teste/encerrar', (req: Request, res: Response) => {
+    recarregarDadosDoArquivo();
+    persistenciaPausada = false;
+    res.status(204).send();
+  });
+
+  // Progresso do aluno no roteiro (nenhuma rota do sistema devolve os tempos de cada questão)
+  app.get('/api/teste/roteiros/:id/progressos/:cpf', (req: Request, res: Response) => {
+    const progresso = roteiroAlunoList.findBy(req.params.id, cleanCPF(req.params.cpf));
+    if (!progresso) {
+      return res.status(404).json({ error: 'Progresso não encontrado' });
+    }
+    res.json(progresso.toJSON());
+  });
+}
 
 // Export the app for testing
 export { app, studentSet, classes, roteiroService, questaoList, roteiroList, roteiroAlunoList };
