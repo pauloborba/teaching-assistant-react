@@ -129,7 +129,7 @@ const AlunoApp: React.FC = () => {
             </div>
 
             {error && (
-              <div className="error-message">
+              <div className="error-message" data-testid="aluno-erro">
                 <strong>Erro:</strong> {error}
               </div>
             )}

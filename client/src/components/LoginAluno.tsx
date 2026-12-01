@@ -90,6 +90,7 @@ const LoginAluno: React.FC<LoginAlunoProps> = ({ onLogin }) => {
                 placeholder="000.000.000-00"
                 maxLength={14}
                 autoFocus
+                data-testid="login-cpf-input"
               />
             </div>
 
@@ -103,6 +104,7 @@ const LoginAluno: React.FC<LoginAlunoProps> = ({ onLogin }) => {
                 onChange={handleEmailChange}
                 required
                 placeholder="aluno@cin.ufpe.br"
+                data-testid="login-email-input"
               />
             </div>
 

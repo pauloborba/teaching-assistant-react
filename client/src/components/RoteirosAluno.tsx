@@ -75,7 +75,7 @@ const RoteirosAluno: React.FC<RoteirosAlunoProps> = ({ roteiros, loading, onAbri
               {roteirosVisiveis.map(roteiro => (
                 <tr key={roteiro.id} data-testid={`roteiro-row-${roteiro.id}`}>
                   <td>
-                    <div className="roteiro-titulo">{roteiro.titulo}</div>
+                    <div className="roteiro-titulo" data-testid={`roteiro-titulo-${roteiro.id}`}>{roteiro.titulo}</div>
                     {roteiro.descricao && (
                       <div className="roteiro-descricao">{roteiro.descricao}</div>
                     )}
@@ -91,7 +91,7 @@ const RoteirosAluno: React.FC<RoteirosAlunoProps> = ({ roteiros, loading, onAbri
                     )}
                   </td>
                   <td>
-                    <span className={`situacao-badge situacao-${roteiro.situacao}`}>
+                    <span className={`situacao-badge situacao-${roteiro.situacao}`} data-testid={`roteiro-situacao-${roteiro.id}`}>
                       {SITUACAO_LABEL[roteiro.situacao]}
                     </span>
                   </td>
