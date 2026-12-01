@@ -12,7 +12,7 @@ describe('DiscrepancyService', () => {
     fetchMock.mockResolvedValue({ ok: status < 400, status, json: async () => body });
 
   test('getDiscrepancies GETs the discrepancies of the class', async () => {
-    const report = { discrepancyThreshold: 2, students: [], uncomputable: [], discrepantCount: 0, computableCount: 0, discrepantPercentage: 0 };
+    const report = { discrepancyThreshold: 1, students: [], uncomputable: [], discrepantCount: 0, computableCount: 0, discrepantPercentage: 0 };
     respond(200, report);
     await expect(discrepancyService.getDiscrepancies('ESS-2026-2')).resolves.toEqual(report);
     expect(fetchMock).toHaveBeenCalledWith('http://localhost:3005/api/classes/ESS-2026-2/discrepancies', undefined);

@@ -9,7 +9,7 @@ export interface Class {
   averageCalculationSpecification: AverageCalculationSpecification;
   /** The professor's request for the self-assessment (ISO dates), null while not made */
   selfAssessmentRequest?: SelfAssessmentRequest | null;
-  /** Largest discrepancy between the self-assessment and the professor's grades that the class tolerates */
+  /** Largest divergence between the self-assessment grade and the professor's grade of a goal that the class tolerates */
   discrepancyThreshold?: number;
   enrollments: Enrollment[];
 }
