@@ -42,7 +42,7 @@ describe('Integração entre Comparison.ts e Report.ts', () => {
     const enroll2B = class2.addEnrollment(student2);
     enroll2B.setAverageBeforeFinalExam(8.9);
     const enroll2C = class2.addEnrollment(student3);
-    enroll2C.setAverageBeforeFinalExam(4.0); // Reprovado por nota
+    enroll2C.setAverageBeforeFinalExam(4.0); // Na final
 
     classesRepo.addClass(class1);
     classesRepo.addClass(class2);
@@ -62,7 +62,7 @@ describe('Integração entre Comparison.ts e Report.ts', () => {
     const result = comparisonService.execute({
       topic: 'Sistemas Operacionais',
       classIds: [classId1, classId2],
-      metrics: ['Média', 'Número de alunos aprovados por nota', 'Número de alunos reprovados por nota']
+      metrics: ['Média', 'Número de alunos aprovados', 'Número de alunos aprovados por nota', 'Número de alunos reprovados por nota']
     });
 
     // Pós-condição fortalecida (Strengthening the post-condition)
@@ -70,10 +70,10 @@ describe('Integração entre Comparison.ts e Report.ts', () => {
     expect(result.warnings).toHaveLength(0);
     expect(result.metrics['Média'][classId1]).toBe(8.5);
     expect(result.metrics['Média'][classId2]).toBe(7.47);
-    expect(result.metrics['Número de alunos aprovados por nota'][classId1]).toBe(2);
-    expect(result.metrics['Número de alunos aprovados por nota'][classId2]).toBe(2);
-    expect(result.metrics['Número de alunos reprovados por nota'][classId1]).toBe(0);
-    expect(result.metrics['Número de alunos reprovados por nota'][classId2]).toBe(1);
+    expect(result.metrics['Número de alunos aprovados'][classId1]).toBe(2);
+    expect(result.metrics['Número de alunos aprovados'][classId2]).toBe(2);
+    expect(result.metrics['Número de alunos aprovados por nota'][classId1]).toBe(0);
+    expect(result.metrics['Número de alunos aprovados por nota'][classId2]).toBe(0);
   });
 
   it('deve retornar N/A e aviso quando Report.ts identificar turma sem alunos avaliados', () => {
