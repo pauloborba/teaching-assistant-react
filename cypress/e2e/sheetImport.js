@@ -29,10 +29,18 @@ const arquivoCSV = (conteudo, fileName = 'alunos.csv') => ({
   contents: Cypress.Buffer.from(conteudo, 'utf8'), fileName, mimeType: 'text/csv'
 });
 let alunosAntes, respostaImportacao, esperados, cadastrados, arquivoSelecionado, paginaAberta, monitorando, requisicoes;
+let estadoOriginal = null;
 
-// Isolamento: somente registros de teste que os cenários tentam importar.
-// Execute exclusivamente em um banco descartável de testes.
+const chaveAluno = a => {
+  const id = a.id ?? a._id;
+
+  return id != null
+    ? `id:${String(id)}`
+    : `cpf:${limparCPF(a.cpf)}`;
+};
+
 Before({ tags: '@importacao' }, () => {
+  estadoOriginal = null;
   alunosAntes = null;
   respostaImportacao = null;
   esperados = [];
@@ -41,20 +49,61 @@ Before({ tags: '@importacao' }, () => {
   paginaAberta = false;
   monitorando = false;
   requisicoes = 0;
+
+  // Salva o estado original do sistema
   return listar().then(alunos => {
-    const sobras = alunos.filter(a => [norman, otto, peter].some(b =>
-      a.name === b.name && (limparCPF(a.cpf) === limparCPF(b.cpf) ||
-        a.email === b.email || (b === norman && a.email === 'no.cin.ufpe.br'))));
-    if (sobras.length) {
-      expect(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(API_URL) || Cypress.expose('ALLOW_TEST_CLEANUP') === true,
-        'limpeza permitida somente em API local ou banco de testes autorizado').to.be.true;
+    estadoOriginal = Cypress._.cloneDeep(alunos);
+  });
+});
+
+afterEach(() => {
+  if (estadoOriginal === null) return;
+
+  const originais = new Set(
+    estadoOriginal.map(chaveAluno)
+  );
+
+  return listar().then(alunos => {
+
+    // Identifica os alunos criados durante o teste
+    const novos = alunos.filter(
+      a => !originais.has(chaveAluno(a))
+    );
+
+    if (novos.length > 0) {
+      expect(
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(API_URL) ||
+        Cypress.expose('ALLOW_TEST_CLEANUP') === true,
+        'Limpeza permitida em ambiente de testes'
+      ).to.be.true;
     }
-    return cy.wrap(sobras, { log: false }).each(a => {
-      // Ajuste se a API usar outro identificador ou rota de exclusão.
+
+    // Exclui somente os novos alunos
+    return cy.wrap(novos, { log: false }).each(a => {
+
       const id = a.id ?? a._id ?? a.cpf;
-      expect(id, 'Identificador do aluno').to.exist;
-      return cy.request('DELETE', `${STUDENTS}/${encodeURIComponent(id)}`);
+
+      expect(id).to.exist;
+
+      cy.log(`Removendo aluno: ${a.name}`);
+
+      return cy.request(
+        'DELETE',
+        `${STUDENTS}/${encodeURIComponent(id)}`
+      );
+
     });
+
+  }).then(() => listar()).then(alunos => {
+
+    // Garante que o sistema voltou ao estado original
+    expect(alunos)
+      .to.have.deep.members(estadoOriginal);
+
+    estadoOriginal = null;
+
+    cy.log('Estado original dos alunos restaurado');
+
   });
 });
 
