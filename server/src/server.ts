@@ -340,16 +340,23 @@ app.post('/api/students/login', (req: Request, res: Response) => {
   }
 });
 
+const MENSAGEM_ALUNO_NAO_ENCONTRADO = 'Student not found';
+
+// CPF (sem pontuação) do aluno informado na rota. Se o aluno não existe, já responde 404 e devolve undefined.
+const cpfDoAlunoDaRota = (req: Request, res: Response): string | undefined => {
+  const cpf = cleanCPF(req.params.cpf);
+  if (!studentSet.findStudentByCPF(cpf)) {
+    res.status(404).json({ error: MENSAGEM_ALUNO_NAO_ENCONTRADO });
+    return undefined;
+  }
+  return cpf;
+};
+
 // GET /api/students/:cpf/roteiros - Roteiros das turmas do aluno, com a situação de cada um
 app.get('/api/students/:cpf/roteiros', (req: Request, res: Response) => {
   try {
-    const { cpf } = req.params;
-    const cleanedCPF = cleanCPF(cpf);
-    //possivel refact: diminuir 1 linha
-
-    if (!studentSet.findStudentByCPF(cleanedCPF)) {
-      return res.status(404).json({ error: 'Student not found' });
-    }
+    const cleanedCPF = cpfDoAlunoDaRota(req, res);
+    if (!cleanedCPF) return;
 
     const { roteiros, houveAlteracao } = roteiroAlunoService.listarRoteirosDoAluno(cleanedCPF, new Date());
     if (houveAlteracao) {
@@ -380,12 +387,9 @@ const responderErroDoRoteiroDoAluno = (res: Response, error: unknown): void => {
 // POST /api/students/:cpf/roteiros/:id/abrir - Abre o roteiro para responder ou retoma de onde parou
 app.post('/api/students/:cpf/roteiros/:id/abrir', (req: Request, res: Response) => {
   try {
-    const { cpf, id } = req.params;
-    const cleanedCPF = cleanCPF(cpf);
-
-    if (!studentSet.findStudentByCPF(cleanedCPF)) {
-      return res.status(404).json({ error: 'Student not found' });
-    }
+    const { id } = req.params;
+    const cleanedCPF = cpfDoAlunoDaRota(req, res);
+    if (!cleanedCPF) return;
 
     const { dados, houveAlteracao } = roteiroAlunoService.abrirOuRetomar(id, cleanedCPF, new Date());
     if (houveAlteracao) {
@@ -401,13 +405,10 @@ app.post('/api/students/:cpf/roteiros/:id/abrir', (req: Request, res: Response) 
 // Corpo: { tempo: segundos gastos nesta passagem pela questão, valor?: resposta do aluno }
 app.put('/api/students/:cpf/roteiros/:id/questoes/:questaoId', (req: Request, res: Response) => {
   try {
-    const { cpf, id, questaoId } = req.params;
+    const { id, questaoId } = req.params;
     const { tempo, valor } = req.body;
-    const cleanedCPF = cleanCPF(cpf);
-
-    if (!studentSet.findStudentByCPF(cleanedCPF)) {
-      return res.status(404).json({ error: 'Student not found' });
-    }
+    const cleanedCPF = cpfDoAlunoDaRota(req, res);
+    if (!cleanedCPF) return;
 
     const resultado = roteiroAlunoService.salvarQuestao(id, cleanedCPF, questaoId, Number(tempo), new Date(), valor);
     triggerSave(); // Save to file after recording the answer
@@ -420,12 +421,9 @@ app.put('/api/students/:cpf/roteiros/:id/questoes/:questaoId', (req: Request, re
 // POST /api/students/:cpf/roteiros/:id/enviar - Conclui o roteiro (todas as questões respondidas)
 app.post('/api/students/:cpf/roteiros/:id/enviar', (req: Request, res: Response) => {
   try {
-    const { cpf, id } = req.params;
-    const cleanedCPF = cleanCPF(cpf);
-
-    if (!studentSet.findStudentByCPF(cleanedCPF)) {
-      return res.status(404).json({ error: 'Student not found' });
-    }
+    const { id } = req.params;
+    const cleanedCPF = cpfDoAlunoDaRota(req, res);
+    if (!cleanedCPF) return;
 
     const progresso = roteiroAlunoService.enviarRoteiro(id, cleanedCPF, new Date());
     triggerSave(); // Save to file after concluding the roteiro
@@ -488,12 +486,11 @@ app.post('/api/students/:cpf/roteiros/:id/questoes/:questaoId/imagem', (req: Req
         return res.status(400).json({ error: MENSAGEM_IMAGEM_INVALIDA });
       }
 
-      const { cpf, id, questaoId } = req.params;
-      const cleanedCPF = cleanCPF(cpf);
-
-      if (!studentSet.findStudentByCPF(cleanedCPF)) {
+      const { id, questaoId } = req.params;
+      const cleanedCPF = cpfDoAlunoDaRota(req, res);
+      if (!cleanedCPF) {
         descartarArquivo(arquivo);
-        return res.status(404).json({ error: 'Student not found' });
+        return;
       }
       if (questaoList.findById(questaoId)?.getTipo() !== 'imagem') {
         descartarArquivo(arquivo);
