@@ -36,9 +36,10 @@ export class ComparacaoService {
     this.roteirosAlunos = roteirosAlunos;
   }
 
-  comparar(turmaAtual: string, tituloRoteiro: string, passadas: string[]): LinhaDoRelatorio[] {
-    const turmaDoRelatorio = this.buscarTurma(turmaAtual);
-    const turmasPassadas = passadas.map(nome => this.buscarTurma(nome));
+  // As turmas vêm pelo id ("ESS-2026-2") e o roteiro pelo título
+  comparar(turmaAtualId: string, tituloRoteiro: string, passadasIds: string[]): LinhaDoRelatorio[] {
+    const turmaDoRelatorio = this.buscarTurma(turmaAtualId);
+    const turmasPassadas = passadasIds.map(turmaId => this.buscarTurma(turmaId));
 
     // Só entram na média as turmas passadas que têm resultados nesse roteiro
     const desempenhosPassados = turmasPassadas
