@@ -17,9 +17,10 @@ module.exports = {
     ...shared,
     paths: ['src/features/*student-management.feature']
   },
-  // These scenarios send HTTP requests to the running API (default port 3005).
+  // Each GUI scenario starts its own API on port 3005.
   correlacao: {
     ...shared,
+    require: ['src/step-definitions/correlation-gui-steps.ts'],
     paths: ['src/features/correlation-gui.feature']
   },
   'correlation-api': {

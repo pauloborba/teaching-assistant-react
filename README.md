@@ -96,6 +96,29 @@ npm run test:cucumber # terminal 2: the acceptance tests
 `client/CUCUMBER_TESTING.md` and `server/JEST_TESTING.md` describe how to write
 new tests of each kind.
 
+### Correlation tests
+
+Run the correlation API tests with:
+
+```bash
+npm run test:correlation-api
+```
+
+For the visual tests, start the client in one terminal:
+
+```bash
+npm start --prefix client
+```
+
+Then run the GUI scenarios in another terminal:
+
+```bash
+GUI_WATCH=1 npm run test:cucumber --prefix client -- --profile correlacao
+```
+
+The GUI scenarios start their own API server for each run and open a visible,
+slowed-down browser.
+
 ## Deploying for free on Render
 
 [Render](https://render.com) hosts both parts on its free plans, with no credit

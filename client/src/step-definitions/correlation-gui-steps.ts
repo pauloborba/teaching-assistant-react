@@ -1,4 +1,4 @@
-import { After, Before, DataTable, Given, Then, When, World, Status } from '@cucumber/cucumber';
+import { After, Before, DataTable, Given, Then, When, World, Status, setDefaultTimeout } from '@cucumber/cucumber';
 import { spawn, ChildProcessWithoutNullStreams } from 'node:child_process';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -17,10 +17,13 @@ const section = 'section[aria-labelledby="correlation-heading"]';
 const result = `${section} article`;
 const action = `${section} ::-p-aria(Ver dados de correlação[role="button"])`;
 const serverDir = resolve(__dirname, '../../../server');
+const watchBrowser = process.env.GUI_WATCH === '1';
+if (watchBrowser) setDefaultTimeout(60_000);
 
 Before({ tags: '@correlacao' }, async function (this: CorrelationWorld) {
   this.browser = await launch({
-    headless: true,
+    headless: !watchBrowser,
+    slowMo: watchBrowser ? 150 : 0,
     args: process.env.GUI_CHROME_NO_SANDBOX === '1' ? ['--no-sandbox'] : []
   });
   this.page = await this.browser.newPage();
