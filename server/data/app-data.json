@@ -19,21 +19,6 @@
       "name": "Joana Refatoração",
       "cpf": "55555555555",
       "email": "jr@gmail.com"
-    },
-    {
-      "name": "Mary Jane",
-      "cpf": "11122233344",
-      "email": "mj@cin.ufpe.br"
-    },
-    {
-      "name": "Harry Osborn",
-      "cpf": "22233344455",
-      "email": "ho@cin.ufpe.br"
-    },
-    {
-      "name": "Gwen Stacy",
-      "cpf": "11133322210",
-      "email": "gs@cin.ufpe.br"
     }
   ],
   "classes": [
