@@ -96,6 +96,33 @@ npm run test:cucumber # terminal 2: the acceptance tests
 `client/CUCUMBER_TESTING.md` and `server/JEST_TESTING.md` describe how to write
 new tests of each kind.
 
+### Correlation tests
+
+For the visual tests, start the client in one terminal:
+
+```bash
+npm start --prefix client
+```
+
+Run all correlation tests in another terminal:
+
+```bash
+npm run test:correlation
+```
+
+To run only the visual tests with a visible browser:
+
+```bash
+npm run test:correlation:gui -- --headed
+```
+
+The visual scenarios pause for 500 ms after each step. Adjust the `cy.wait(500)`
+in the GUI step-definition files under `cypress/e2e/` to change the delay.
+
+The tests start an isolated API server for each scenario, so they do not
+modify `server/data/app-data.json`. Run only the API tests with
+`npm run test:correlation-api`; they do not require the client to be running.
+
 ## Deploying for free on Render
 
 [Render](https://render.com) hosts both parts on its free plans, with no credit

@@ -1,3 +1,4 @@
+@correlacao
 Feature: Dados de correlação entre turmas
   As a professor
   I want to visualizar correlações entre os resultados de turmas

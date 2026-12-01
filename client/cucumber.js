@@ -16,16 +16,5 @@ module.exports = {
   default: {
     ...shared,
     paths: ['src/features/*student-management.feature']
-  },
-  // These scenarios start and stop their own API on port 3005.
-  correlacao: {
-    ...shared,
-    paths: ['src/features/correlation-gui.feature']
-  },
-  'correlation-api': {
-    ...shared,
-    paths: ['../features/correlationsAPI.feature'],
-    require: ['src/step-definitions/correlation-api-steps.ts'],
-    format: ['summary']
   }
 };
