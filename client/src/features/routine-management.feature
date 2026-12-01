@@ -1,3 +1,4 @@
+@cadastro-roteiros-gui
 Feature: Gerenciamento de Roteiros
   As a professor
   I want to gerenciar os roteiros de estudo
@@ -9,7 +10,7 @@ Feature: Gerenciamento de Roteiros
     And que estou na página de gerenciamento de roteiros
 
      # --- INSERÇÃO ---
-@gui
+
   Scenario: Inserir um novo roteiro completo com sucesso
     Given que não existe roteiro "Tutorial de Git" na turma "Engenharia de Software e Sistemas-2026-2"
     When eu insiro o roteiro com os seguintes dados:
