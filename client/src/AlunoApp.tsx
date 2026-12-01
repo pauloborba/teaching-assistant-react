@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Student } from './types/Student';
-import { RoteiroDoAluno } from './types/RoteiroDoAluno';
+import { RoteiroDoAluno, RoteiroParaResponder } from './types/RoteiroDoAluno';
 import RoteiroAlunoService from './services/RoteiroAlunoService';
 import LoginAluno from './components/LoginAluno';
 import RoteirosAluno from './components/RoteirosAluno';
+import ResponderRoteiro from './components/ResponderRoteiro';
 import './App.css';
 
 type AlunoTabType = 'roteiros';
@@ -26,6 +27,8 @@ const AlunoApp: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [activeTab, setActiveTab] = useState<AlunoTabType>('roteiros');
+  const [roteiroAberto, setRoteiroAberto] = useState<RoteiroParaResponder | null>(null);
+  const [sucesso, setSucesso] = useState<string>('');
 
   const loadRoteiros = useCallback(async (cpf: string) => {
     try {
@@ -47,6 +50,40 @@ const AlunoApp: React.FC = () => {
     }
   }, [aluno, loadRoteiros]);
 
+  // Abre a página "Responder Roteiro"; erros (prazo encerrado, fora da turma...) ficam em "Meus Roteiros"
+  const handleAbrirRoteiro = async (roteiroId: string) => {
+    if (!aluno) return;
+    try {
+      setError('');
+      setSucesso('');
+      const dados = await RoteiroAlunoService.abrirRoteiro(aluno.cpf, roteiroId);
+      setRoteiroAberto(dados);
+    } catch (err) {
+      // Recarrega antes de mostrar o erro: loadRoteiros limpa a mensagem ao começar
+      loadRoteiros(aluno.cpf); // a situação pode ter mudado (ex.: envio automático no prazo)
+      setError((err as Error).message);
+    }
+  };
+
+  // Roteiro enviado: volta para "Meus Roteiros" com a mensagem de sucesso
+  const handleRoteiroConcluido = () => {
+    setRoteiroAberto(null);
+    setSucesso('Roteiro respondido com sucesso!');
+    if (aluno) loadRoteiros(aluno.cpf);
+  };
+
+  // O prazo acabou enquanto o aluno respondia: o servidor enviou o roteiro automaticamente
+  const handlePrazoEncerrado = (mensagem: string) => {
+    setRoteiroAberto(null);
+    if (aluno) loadRoteiros(aluno.cpf); // antes de mostrar o erro: loadRoteiros limpa a mensagem ao começar
+    setError(`${mensagem} As respostas gravadas até agora foram enviadas.`);
+  };
+
+  const handleVoltarParaRoteiros = () => {
+    setRoteiroAberto(null);
+    if (aluno) loadRoteiros(aluno.cpf);
+  };
+
   const handleLogin = (alunoIdentificado: Student) => {
     try {
       sessionStorage.setItem(ALUNO_STORAGE_KEY, JSON.stringify(alunoIdentificado));
@@ -64,6 +101,8 @@ const AlunoApp: React.FC = () => {
     }
     setAluno(null);
     setRoteiros([]);
+    setRoteiroAberto(null);
+    setSucesso('');
     setError('');
   };
 
@@ -90,8 +129,24 @@ const AlunoApp: React.FC = () => {
             </div>
 
             {error && (
-              <div className="error-message">
+              <div className="error-message" data-testid="aluno-erro">
                 <strong>Erro:</strong> {error}
+              </div>
+            )}
+
+            {roteiroAberto ? (
+              <ResponderRoteiro
+                cpf={aluno.cpf}
+                dados={roteiroAberto}
+                onVoltar={handleVoltarParaRoteiros}
+                onConcluido={handleRoteiroConcluido}
+                onPrazoEncerrado={handlePrazoEncerrado}
+              />
+            ) : (
+            <>
+            {sucesso && (
+              <div className="success-message" data-testid="aluno-sucesso">
+                {sucesso}
               </div>
             )}
 
@@ -102,16 +157,18 @@ const AlunoApp: React.FC = () => {
                 onClick={() => setActiveTab('roteiros')}
                 data-testid="roteiros-tab"
               >
-                Roteiros
+                Meus Roteiros
               </button>
             </div>
 
             {/* Tab Content */}
             <div className="tab-content">
               {activeTab === 'roteiros' && (
-                <RoteirosAluno roteiros={roteiros} loading={loading} />
+                <RoteirosAluno roteiros={roteiros} loading={loading} onAbrir={handleAbrirRoteiro} />
               )}
             </div>
+            </>
+            )}
           </>
         )}
       </main>

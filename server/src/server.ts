@@ -19,8 +19,15 @@ import * as path from 'path';
 import { EspecificacaoDoCalculoDaMedia, DEFAULT_ESPECIFICACAO_DO_CALCULO_DA_MEDIA } from './models/EspecificacaoDoCalculoDaMedia';
 import { RoteiroAluno } from './models/RoteiroAluno';
 import { RoteiroAlunoList } from './models/RoteiroAlunoList';
-import { RoteiroAlunoService } from './models/RoteiroAlunoService';
 import { RespostaQuestao } from './models/RespostaQuestao';
+import {
+  RoteiroAlunoService,
+  MENSAGEM_ROTEIRO_NAO_ENCONTRADO,
+  MENSAGEM_ALUNO_FORA_DA_TURMA,
+  MENSAGEM_QUESTAO_NAO_ENCONTRADA,
+  MENSAGEM_PRAZO_ENCERRADO
+} from './models/RoteiroAlunoService';
+import { MENSAGEM_IMAGEM_INVALIDA } from './models/RoteiroAluno';
 
 // usado para ler arquivos em POST
 const multer = require('multer');
@@ -35,6 +42,10 @@ const PORT = 3005;
 app.use(cors());
 app.use(express.json());
 
+// Imagens enviadas como resposta aos roteiros (ex.: /uploads/respostas/r2/77777777777/q5-1764280000000.png)
+const UPLOADS_DIR = path.resolve('./uploads');
+app.use('/uploads', express.static(UPLOADS_DIR));
+
 // In-memory storage with file persistence
 const studentSet = new StudentSet();
 const classes = new Classes();
@@ -46,7 +57,7 @@ const roteiroService = new RoteiroService(new RoteiroList(), questaoList, {
 });
 const roteiroList = roteiroService.getRoteiroList();
 const questaoService = new QuestaoService(questaoList, roteiroList);
-const roteiroAlunoService = new RoteiroAlunoService(roteiroList, roteiroAlunoList, classes);
+const roteiroAlunoService = new RoteiroAlunoService(roteiroList, roteiroAlunoList, classes, questaoList);
 const comparacaoService = new ComparacaoService(classes, roteiroList, roteiroAlunoList);
 const dataFile = path.resolve('./data/app-data.json');
 
@@ -198,11 +209,16 @@ const loadDataFromFile = (): void => {
 // Test mode flag to disable file persistence
 const isTestMode = process.env.NODE_ENV === 'test';
 
+// Pausada pelos testes de aceitação, para não alterarem o arquivo de dados (ver /api/teste/iniciar)
+let persistenciaPausada = false;
+
 // Trigger save after any modification (async to not block operations)
 const triggerSave = (): void => {
-  if (!isTestMode) {
+  if (!isTestMode && !persistenciaPausada) {
     setImmediate(() => {
-      saveDataToFile();
+      if (!persistenciaPausada) {
+        saveDataToFile();
+      }
     });
   }
 };
@@ -343,6 +359,157 @@ app.get('/api/students/:cpf/roteiros', (req: Request, res: Response) => {
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
   }
+});
+
+// Resposta de erro das rotas de responder roteiros:
+// - grava o envio automático feito no prazo, mesmo quando a operação foi recusada;
+// - marca prazoEncerrado para o front levar o aluno de volta a "Meus Roteiros".
+const responderErroDoRoteiroDoAluno = (res: Response, error: unknown): void => {
+  const err = error as Error & { houveAlteracao?: boolean };
+  if (err.houveAlteracao) {
+    triggerSave(); // Save the automatic submission at the deadline
+  }
+  const status =
+    err.message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO || err.message === MENSAGEM_QUESTAO_NAO_ENCONTRADA ? 404 :
+    err.message === MENSAGEM_ALUNO_FORA_DA_TURMA ? 403 : 400;
+  res.status(status).json(
+    err.message === MENSAGEM_PRAZO_ENCERRADO ? { error: err.message, prazoEncerrado: true } : { error: err.message }
+  );
+};
+
+// POST /api/students/:cpf/roteiros/:id/abrir - Abre o roteiro para responder ou retoma de onde parou
+app.post('/api/students/:cpf/roteiros/:id/abrir', (req: Request, res: Response) => {
+  try {
+    const { cpf, id } = req.params;
+    const cleanedCPF = cleanCPF(cpf);
+
+    if (!studentSet.findStudentByCPF(cleanedCPF)) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    const { dados, houveAlteracao } = roteiroAlunoService.abrirOuRetomar(id, cleanedCPF, new Date());
+    if (houveAlteracao) {
+      triggerSave(); // Save when the progress was created
+    }
+    res.json(dados);
+  } catch (error) {
+    responderErroDoRoteiroDoAluno(res, error);
+  }
+});
+
+// PUT /api/students/:cpf/roteiros/:id/questoes/:questaoId - Grava a resposta e/ou o tempo em uma questão
+// Corpo: { tempo: segundos gastos nesta passagem pela questão, valor?: resposta do aluno }
+app.put('/api/students/:cpf/roteiros/:id/questoes/:questaoId', (req: Request, res: Response) => {
+  try {
+    const { cpf, id, questaoId } = req.params;
+    const { tempo, valor } = req.body;
+    const cleanedCPF = cleanCPF(cpf);
+
+    if (!studentSet.findStudentByCPF(cleanedCPF)) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    const resultado = roteiroAlunoService.salvarQuestao(id, cleanedCPF, questaoId, Number(tempo), new Date(), valor);
+    triggerSave(); // Save to file after recording the answer
+    res.json(resultado);
+  } catch (error) {
+    responderErroDoRoteiroDoAluno(res, error);
+  }
+});
+
+// POST /api/students/:cpf/roteiros/:id/enviar - Conclui o roteiro (todas as questões respondidas)
+app.post('/api/students/:cpf/roteiros/:id/enviar', (req: Request, res: Response) => {
+  try {
+    const { cpf, id } = req.params;
+    const cleanedCPF = cleanCPF(cpf);
+
+    if (!studentSet.findStudentByCPF(cleanedCPF)) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    const progresso = roteiroAlunoService.enviarRoteiro(id, cleanedCPF, new Date());
+    triggerSave(); // Save to file after concluding the roteiro
+    res.json(progresso);
+  } catch (error) {
+    responderErroDoRoteiroDoAluno(res, error);
+  }
+});
+
+// Upload da imagem de resposta: grava em uploads/respostas/<roteiro>/<cpf>/<questao>-<timestamp>.<ext>
+const EXTENSAO_POR_TIPO: Record<string, string> = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/gif': '.gif',
+  'image/webp': '.webp'
+};
+const TAMANHO_MAXIMO_IMAGEM = 5 * 1024 * 1024; // 5 MB
+const segmentoSeguro = (texto: string): string => texto.replace(/[^A-Za-z0-9_-]/g, '_');
+
+const uploadImagemResposta = multer({
+  storage: multer.diskStorage({
+    destination: (req: Request, _file: any, cb: (erro: Error | null, pasta: string) => void) => {
+      const pasta = path.join(
+        UPLOADS_DIR,
+        'respostas',
+        segmentoSeguro(req.params.id),
+        segmentoSeguro(cleanCPF(req.params.cpf))
+      );
+      fs.mkdirSync(pasta, { recursive: true });
+      cb(null, pasta);
+    },
+    filename: (req: Request, file: any, cb: (erro: Error | null, nome: string) => void) => {
+      cb(null, `${segmentoSeguro(req.params.questaoId)}-${Date.now()}${EXTENSAO_POR_TIPO[file.mimetype]}`);
+    }
+  }),
+  limits: { fileSize: TAMANHO_MAXIMO_IMAGEM },
+  fileFilter: (_req: Request, file: any, cb: (erro: Error | null, aceitar: boolean) => void) => {
+    cb(null, file.mimetype in EXTENSAO_POR_TIPO);
+  }
+});
+
+// Remove o arquivo enviado quando a resposta não pôde ser gravada
+const descartarArquivo = (arquivo?: { path: string }): void => {
+  if (arquivo) {
+    fs.unlink(arquivo.path, () => undefined);
+  }
+};
+
+// POST /api/students/:cpf/roteiros/:id/questoes/:questaoId/imagem - Grava uma imagem como resposta
+// Corpo multipart: imagem (arquivo) e tempo (segundos gastos nesta passagem pela questão)
+app.post('/api/students/:cpf/roteiros/:id/questoes/:questaoId/imagem', (req: Request, res: Response) => {
+  uploadImagemResposta.single('imagem')(req, res, (erroUpload: any) => {
+    const arquivo = (req as any).file as { path: string } | undefined;
+    try {
+      if (erroUpload) {
+        const message = erroUpload.code === 'LIMIT_FILE_SIZE' ? 'A imagem deve ter no máximo 5 MB.' : erroUpload.message;
+        return res.status(400).json({ error: message });
+      }
+      if (!arquivo) {
+        return res.status(400).json({ error: MENSAGEM_IMAGEM_INVALIDA });
+      }
+
+      const { cpf, id, questaoId } = req.params;
+      const cleanedCPF = cleanCPF(cpf);
+
+      if (!studentSet.findStudentByCPF(cleanedCPF)) {
+        descartarArquivo(arquivo);
+        return res.status(404).json({ error: 'Student not found' });
+      }
+      if (questaoList.findById(questaoId)?.getTipo() !== 'imagem') {
+        descartarArquivo(arquivo);
+        return res.status(400).json({ error: 'Esta questão não aceita imagem como resposta.' });
+      }
+
+      // Caminho relativo à pasta do servidor, com "/" (ex.: uploads/respostas/r2/777.../q5-....png)
+      const valor = path.relative(path.resolve('.'), arquivo.path).split(path.sep).join('/');
+      const resultado = roteiroAlunoService.salvarQuestao(id, cleanedCPF, questaoId, Number(req.body.tempo), new Date(), valor);
+      triggerSave(); // Save to file after recording the answer
+      res.json(resultado);
+    } catch (error) {
+      descartarArquivo(arquivo);
+      responderErroDoRoteiroDoAluno(res, error);
+    }
+  });
 });
 
 // GET /api/classes - Get all classes
@@ -792,6 +959,41 @@ if (process.env.NODE_ENV !== 'production') {
   });
 }
 
+// Rotas de apoio aos testes de aceitação (não existem em produção)
+if (process.env.NODE_ENV !== 'production') {
+  // Descarta o que está em memória e volta ao estado gravado no arquivo de dados
+  const recarregarDadosDoArquivo = (): void => {
+    studentSet.getAllStudents().forEach(student => studentSet.removeStudent(student.getCPF()));
+    classes.getAllClasses().forEach(classObj => classes.removeClass(classObj.getClassId()));
+    questaoList.clear();
+    roteiroList.clear();
+    roteiroAlunoList.clear();
+    loadDataFromFile();
+  };
+
+  // Início do cenário: pausa a gravação, para o teste não alterar o arquivo de dados
+  app.post('/api/teste/iniciar', (req: Request, res: Response) => {
+    recarregarDadosDoArquivo(); // descarta sobras de um teste interrompido
+    persistenciaPausada = true;
+    res.status(204).send();
+  });
+
+  // Fim do cenário: desfaz em memória tudo o que o teste fez e volta a gravar
+  app.post('/api/teste/encerrar', (req: Request, res: Response) => {
+    recarregarDadosDoArquivo();
+    persistenciaPausada = false;
+    res.status(204).send();
+  });
+
+  // Progresso do aluno no roteiro (nenhuma rota do sistema devolve os tempos de cada questão)
+  app.get('/api/teste/roteiros/:id/progressos/:cpf', (req: Request, res: Response) => {
+    const progresso = roteiroAlunoList.findBy(req.params.id, cleanCPF(req.params.cpf));
+    if (!progresso) {
+      return res.status(404).json({ error: 'Progresso não encontrado' });
+    }
+    res.json(progresso.toJSON());
+  });
+}
 
 // Export the app for testing
 export { app, studentSet, classes, roteiroService, questaoList, roteiroList, roteiroAlunoList };
