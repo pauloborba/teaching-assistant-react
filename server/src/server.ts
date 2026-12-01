@@ -340,20 +340,27 @@ app.post('/api/students/login', (req: Request, res: Response) => {
   }
 });
 
+const MENSAGEM_ALUNO_NAO_ENCONTRADO = 'Student not found';
+
+// CPF (sem pontuação) do aluno informado na rota. Se o aluno não existe, já responde 404 e devolve undefined.
+const cpfDoAlunoDaRota = (req: Request, res: Response): string | undefined => {
+  const cpf = cleanCPF(req.params.cpf);
+  if (!studentSet.findStudentByCPF(cpf)) {
+    res.status(404).json({ error: MENSAGEM_ALUNO_NAO_ENCONTRADO });
+    return undefined;
+  }
+  return cpf;
+};
+
 // GET /api/students/:cpf/roteiros - Roteiros das turmas do aluno, com a situação de cada um
 app.get('/api/students/:cpf/roteiros', (req: Request, res: Response) => {
   try {
-    const { cpf } = req.params;
-    const cleanedCPF = cleanCPF(cpf);
-    //possivel refact: diminuir 1 linha
-
-    if (!studentSet.findStudentByCPF(cleanedCPF)) {
-      return res.status(404).json({ error: 'Student not found' });
-    }
+    const cleanedCPF = cpfDoAlunoDaRota(req, res);
+    if (!cleanedCPF) return;
 
     const { roteiros, houveAlteracao } = roteiroAlunoService.listarRoteirosDoAluno(cleanedCPF, new Date());
     if (houveAlteracao) {
-      triggerSave(); 
+      triggerSave();
     }
     res.json(roteiros);
   } catch (error) {
@@ -367,7 +374,7 @@ app.get('/api/students/:cpf/roteiros', (req: Request, res: Response) => {
 const responderErroDoRoteiroDoAluno = (res: Response, error: unknown): void => {
   const err = error as Error & { houveAlteracao?: boolean };
   if (err.houveAlteracao) {
-    triggerSave(); // Save the automatic submission at the deadline
+    triggerSave();
   }
   const status =
     err.message === MENSAGEM_ROTEIRO_NAO_ENCONTRADO || err.message === MENSAGEM_QUESTAO_NAO_ENCONTRADA ? 404 :
@@ -380,16 +387,13 @@ const responderErroDoRoteiroDoAluno = (res: Response, error: unknown): void => {
 // POST /api/students/:cpf/roteiros/:id/abrir - Abre o roteiro para responder ou retoma de onde parou
 app.post('/api/students/:cpf/roteiros/:id/abrir', (req: Request, res: Response) => {
   try {
-    const { cpf, id } = req.params;
-    const cleanedCPF = cleanCPF(cpf);
-
-    if (!studentSet.findStudentByCPF(cleanedCPF)) {
-      return res.status(404).json({ error: 'Student not found' });
-    }
+    const { id } = req.params;
+    const cleanedCPF = cpfDoAlunoDaRota(req, res);
+    if (!cleanedCPF) return;
 
     const { dados, houveAlteracao } = roteiroAlunoService.abrirOuRetomar(id, cleanedCPF, new Date());
     if (houveAlteracao) {
-      triggerSave(); // Save when the progress was created
+      triggerSave();
     }
     res.json(dados);
   } catch (error) {
@@ -401,16 +405,13 @@ app.post('/api/students/:cpf/roteiros/:id/abrir', (req: Request, res: Response) 
 // Corpo: { tempo: segundos gastos nesta passagem pela questão, valor?: resposta do aluno }
 app.put('/api/students/:cpf/roteiros/:id/questoes/:questaoId', (req: Request, res: Response) => {
   try {
-    const { cpf, id, questaoId } = req.params;
+    const { id, questaoId } = req.params;
     const { tempo, valor } = req.body;
-    const cleanedCPF = cleanCPF(cpf);
-
-    if (!studentSet.findStudentByCPF(cleanedCPF)) {
-      return res.status(404).json({ error: 'Student not found' });
-    }
+    const cleanedCPF = cpfDoAlunoDaRota(req, res);
+    if (!cleanedCPF) return;
 
     const resultado = roteiroAlunoService.salvarQuestao(id, cleanedCPF, questaoId, Number(tempo), new Date(), valor);
-    triggerSave(); // Save to file after recording the answer
+    triggerSave();
     res.json(resultado);
   } catch (error) {
     responderErroDoRoteiroDoAluno(res, error);
@@ -420,15 +421,12 @@ app.put('/api/students/:cpf/roteiros/:id/questoes/:questaoId', (req: Request, re
 // POST /api/students/:cpf/roteiros/:id/enviar - Conclui o roteiro (todas as questões respondidas)
 app.post('/api/students/:cpf/roteiros/:id/enviar', (req: Request, res: Response) => {
   try {
-    const { cpf, id } = req.params;
-    const cleanedCPF = cleanCPF(cpf);
-
-    if (!studentSet.findStudentByCPF(cleanedCPF)) {
-      return res.status(404).json({ error: 'Student not found' });
-    }
+    const { id } = req.params;
+    const cleanedCPF = cpfDoAlunoDaRota(req, res);
+    if (!cleanedCPF) return;
 
     const progresso = roteiroAlunoService.enviarRoteiro(id, cleanedCPF, new Date());
-    triggerSave(); // Save to file after concluding the roteiro
+    triggerSave();
     res.json(progresso);
   } catch (error) {
     responderErroDoRoteiroDoAluno(res, error);
@@ -488,12 +486,11 @@ app.post('/api/students/:cpf/roteiros/:id/questoes/:questaoId/imagem', (req: Req
         return res.status(400).json({ error: MENSAGEM_IMAGEM_INVALIDA });
       }
 
-      const { cpf, id, questaoId } = req.params;
-      const cleanedCPF = cleanCPF(cpf);
-
-      if (!studentSet.findStudentByCPF(cleanedCPF)) {
+      const { id, questaoId } = req.params;
+      const cleanedCPF = cpfDoAlunoDaRota(req, res);
+      if (!cleanedCPF) {
         descartarArquivo(arquivo);
-        return res.status(404).json({ error: 'Student not found' });
+        return;
       }
       if (questaoList.findById(questaoId)?.getTipo() !== 'imagem') {
         descartarArquivo(arquivo);
@@ -503,7 +500,7 @@ app.post('/api/students/:cpf/roteiros/:id/questoes/:questaoId/imagem', (req: Req
       // Caminho relativo à pasta do servidor, com "/" (ex.: uploads/respostas/r2/777.../q5-....png)
       const valor = path.relative(path.resolve('.'), arquivo.path).split(path.sep).join('/');
       const resultado = roteiroAlunoService.salvarQuestao(id, cleanedCPF, questaoId, Number(req.body.tempo), new Date(), valor);
-      triggerSave(); // Save to file after recording the answer
+      triggerSave();
       res.json(resultado);
     } catch (error) {
       descartarArquivo(arquivo);
@@ -972,14 +969,14 @@ if (process.env.NODE_ENV !== 'production') {
   };
 
   // Início do cenário: pausa a gravação, para o teste não alterar o arquivo de dados
-  app.post('/api/teste/iniciar', (req: Request, res: Response) => {
+  app.post('/api/teste/iniciar', (_req: Request, res: Response) => {
     recarregarDadosDoArquivo(); // descarta sobras de um teste interrompido
     persistenciaPausada = true;
     res.status(204).send();
   });
 
   // Fim do cenário: desfaz em memória tudo o que o teste fez e volta a gravar
-  app.post('/api/teste/encerrar', (req: Request, res: Response) => {
+  app.post('/api/teste/encerrar', (_req: Request, res: Response) => {
     recarregarDadosDoArquivo();
     persistenciaPausada = false;
     res.status(204).send();
