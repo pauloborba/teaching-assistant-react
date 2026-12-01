@@ -290,11 +290,11 @@ export class Report implements IReportGenerator {
   }
 
   private gradeToPoints(grade: Grade): number {
-    if (grade === 'MA') return 10;
-    if (grade === 'MPA') return 7;
-    return 0; // 'MANA'
+    return this.classObj
+      .getAverageCalculationSpecification()
+      .getGradeWeight(grade);
   }
-
+  
   private round(value: number): number {
     return Math.round(value * 100) / 100;
   }
