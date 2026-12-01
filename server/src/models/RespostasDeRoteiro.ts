@@ -11,10 +11,15 @@ export interface Desempenho {
 
 export const MENSAGEM_SEM_RESULTADOS = 'A turma não tem resultados nesse roteiro';
 
+// Arredonda para 2 casas decimais (ex.: 5.987 -> 5.99)
+export function arredondar(valor: number): number {
+  return Math.round(valor * 100) / 100;
+}
+
 // Média arredondada para 2 casas decimais
 export function media(valores: number[]): number {
   const soma = valores.reduce((total, valor) => total + valor, 0);
-  return Math.round((soma / valores.length) * 100) / 100;
+  return arredondar(soma / valores.length);
 }
 
 // Resultados de uma turma em um roteiro (entity)
