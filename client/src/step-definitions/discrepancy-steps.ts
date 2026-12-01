@@ -81,6 +81,12 @@ Given('the class {string} has the following grades:', async function (className:
 
 const thresholdInput = '[data-testid="discrepancy-threshold-input"]';
 
+/** A discrepant goal as the scenarios list it, e.g. "Requirements (2)": the goal and its divergence. */
+const listedGoal = ({ goal, divergence }: { goal: string; divergence: number }) => `${goal} (${divergence})`;
+
+/** What the goals column of the page shows for the goals column of a scenario table, where "-" means none. */
+const goalsCell = (goals: string) => (goals === '-' ? '' : goals);
+
 /** The cells of each row of the table with the given test id. */
 async function rowsOf(tableTestId: string): Promise<string[][]> {
   const table = `[data-testid="${tableTestId}"]`;
@@ -104,7 +110,7 @@ Then('I see the discrepancy threshold {string}', async function (threshold: stri
 });
 
 Then('I see the discrepant students, in this order:', async function (table: DataTable) {
-  expect(await rowsOf('discrepant-students')).toEqual(table.hashes().map(row => [row.student, row.discrepancy]));
+  expect(await rowsOf('discrepant-students')).toEqual(table.hashes().map(row => [row.student, row.discrepancy, goalsCell(row.goals)]));
 });
 
 Then('I see the students whose discrepancy could not be computed:', async function (table: DataTable) {
@@ -139,7 +145,8 @@ Then('the system returns the discrepancies:', async function (table: DataTable) 
   expect(response.body.students.map((s: any) => ({
     student: s.student.name,
     discrepancy: String(s.discrepancy),
-    discrepant: s.discrepant ? 'yes' : 'no'
+    discrepant: s.discrepant ? 'yes' : 'no',
+    goals: s.discrepantGoals.length === 0 ? '-' : s.discrepantGoals.map(listedGoal).join(', ')
   }))).toEqual(table.hashes());
 });
 
