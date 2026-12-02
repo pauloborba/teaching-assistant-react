@@ -22,6 +22,7 @@ describe('requestEmail', () => {
     expect(email.body).toMatch(/^Hello, Henrique Xavier,/);
     expect(email.body).toContain('ESS (2026/2)');
     expect(email.body).toContain('until 20/10/2026');
+    expect(email.body).toContain('after the deadline it is no longer accepted');
     expect(email.body).not.toContain('2026-10-20');
   });
 

@@ -17,8 +17,8 @@ export const REMINDER_SUBJECT = 'Self-assessment reminder';
 const goalList = (goals: readonly string[]) => goals.map(goal => `  - ${goal}`).join('\n');
 
 const closing = (deadline: string) => [
-  `Submit it in the "My self-assessment" tab of the Teaching Assistant until ${formatDate(deadline)}.`,
-  'You can change it as many times as you want until then.',
+  `Submit it in the "My self-assessment" tab of the Teaching Assistant until ${formatDate(deadline)}, inclusive.`,
+  'You can change it as many times as you want until then; after the deadline it is no longer accepted.',
   '',
   'Teaching Assistant'
 ];

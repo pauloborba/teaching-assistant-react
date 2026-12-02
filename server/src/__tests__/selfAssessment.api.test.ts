@@ -89,10 +89,15 @@ describe('Self-assessment submission endpoint', () => {
     expect(response.body.selfAssessments).toEqual([{ goal: 'Tests', grade: 'MA' }]);
   });
 
-  test('PUT is accepted after the deadline of the request', async () => {
+  test('PUT is accepted on the deadline of the request, and rejected after it, changing nothing', async () => {
     await request(app).post(REQUEST_PATH).send({ deadline: '2026-10-20' }).expect(201);
-    clock.set('2026-10-21');
+    clock.set('2026-10-20');
     await submit({ Tests: 'MA' }).expect(200);
+    clock.set('2026-10-21');
+    const response = await submit({ Tests: 'MPA' }).expect(400);
+    expect(response.body).toEqual({ error: 'The self-assessment deadline 20/10/2026 has passed' });
+    const enrollments = await request(app).get(`${CLASS_PATH}/enrollments`).expect(200);
+    expect(enrollments.body[0].selfAssessments).toEqual([{ goal: 'Tests', grade: 'MA' }]);
   });
 
   test('rule violations are 400s that change nothing, and unknown class or student are 404s', async () => {

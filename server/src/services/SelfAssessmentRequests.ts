@@ -1,8 +1,7 @@
 import { Class } from '../models/Class';
 import { Student } from '../models/Student';
-import { SelfAssessmentRequest } from '../models/SelfAssessmentRequest';
+import { SelfAssessmentRequest, deadlinePassed } from '../models/SelfAssessmentRequest';
 import { DomainError } from '../models/DomainError';
-import { formatDate } from '../models/Dates';
 import { Mailer } from './Mailer';
 import { reminderEmail, requestEmail } from './SelfAssessmentEmails';
 
@@ -37,7 +36,7 @@ export interface ReminderOutcome {
 export const NO_ENROLLED_STUDENTS = 'The class has no enrolled students';
 export const DEADLINE_NOT_AFTER_TODAY = 'The deadline must be after today';
 export const NOT_REQUESTED_YET = 'The self-assessment of the class was not requested yet';
-export const deadlinePassed = (deadline: string) => `The self-assessment deadline ${formatDate(deadline)} has passed`;
+export { deadlinePassed };
 
 /**
  * The professor's requests for the self-assessment of a class, and the
@@ -45,8 +44,8 @@ export const deadlinePassed = (deadline: string) => `The self-assessment deadlin
  *
  * A student has completed the self-assessment when every goal of the class
  * has a self-assessment grade. The request and the reminders are sent by
- * email only to the students who have not; they never restrict the
- * self-assessment itself, which can be submitted at any time.
+ * email only to the students who have not. Once requested, the
+ * self-assessment is accepted only up to, and including, the deadline.
  *
  * Every operation checks all its rules before changing anything: when one is
  * violated, nothing is stored and no email is sent.

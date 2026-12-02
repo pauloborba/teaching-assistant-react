@@ -35,7 +35,7 @@ export class Services {
 
   /** Replaces the self-assessment of a student with the submitted grades, given by goal. */
   submitSelfAssessment(studentCPF: string, classId: string, grades: unknown): Enrollment {
-    return this.findClass(classId).submitSelfAssessment(cleanCPF(studentCPF), grades);
+    return this.findClass(classId).submitSelfAssessment(cleanCPF(studentCPF), grades, this.clock.today());
   }
 
   /**

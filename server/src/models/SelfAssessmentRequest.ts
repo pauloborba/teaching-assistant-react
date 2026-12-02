@@ -1,5 +1,8 @@
 import { DomainError } from './DomainError';
-import { isIsoDate } from './Dates';
+import { formatDate, isIsoDate } from './Dates';
+
+/** Why an operation that is only accepted up to the deadline was rejected. */
+export const deadlinePassed = (deadline: string) => `The self-assessment deadline ${formatDate(deadline)} has passed`;
 
 /**
  * The professor's request for the self-assessment of a class (value object):
@@ -12,7 +15,7 @@ export class SelfAssessmentRequest {
     }
   }
 
-  /** The self-assessment can be changed up to, and including, the deadline. */
+  /** The self-assessment can be submitted, and the students reminded, up to, and including, the deadline. */
   isOpenOn(today: string): boolean {
     return today <= this.deadline;
   }

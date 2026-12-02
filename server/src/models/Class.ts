@@ -2,7 +2,7 @@ import { Student } from './Student';
 import { Enrollment } from './Enrollment';
 import { AverageCalculationSpecification } from './AverageCalculationSpecification';
 import { DomainError, NotFoundError } from './DomainError';
-import { SelfAssessmentRequest } from './SelfAssessmentRequest';
+import { SelfAssessmentRequest, deadlinePassed } from './SelfAssessmentRequest';
 import { EVALUATION_GOALS, Evaluation, Grade, isGoal, isGrade } from './Evaluation';
 import { cleanCPF } from './CPF';
 
@@ -118,12 +118,18 @@ export class Class {
    * Replaces the self-assessment of an enrolled student with the submitted
    * grades, given by goal; a goal given '' or null has no grade. The
    * submission is all or nothing: when any of it is invalid, nothing changes.
-   * It is accepted at any time, with or without a self-assessment request.
+   * Without a self-assessment request it is accepted on any day (ISO date
+   * today); once the professor requests it, only up to, and including, the
+   * deadline of the request.
    */
-  submitSelfAssessment(studentCPF: string, grades: unknown): Enrollment {
+  submitSelfAssessment(studentCPF: string, grades: unknown, today: string): Enrollment {
     const enrollment = this.findEnrollmentByStudentCPF(studentCPF);
     if (!enrollment) {
       throw new NotFoundError('Student not enrolled in this class');
+    }
+    const request = this.selfAssessmentRequest;
+    if (request && !request.isOpenOn(today)) {
+      throw new DomainError(deadlinePassed(request.deadline));
     }
     if (typeof grades !== 'object' || grades === null || Array.isArray(grades)) {
       throw new DomainError('Grades must map each goal to its grade');

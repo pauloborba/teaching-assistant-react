@@ -15,6 +15,7 @@ import { DEFAULT_AVERAGE_CALCULATION_SPECIFICATION } from '../models/AverageCalc
 
 const bruno = () => new Student('Bruno Tavares', '123.456.789-01', 'bruno@cin.ufpe.br');
 const BRUNO_CPF = '12345678901';
+const TODAY = '2026-10-08';
 const newClass = () => new Class('ESS', 2, 2026, DEFAULT_AVERAGE_CALCULATION_SPECIFICATION);
 
 describe('Dates', () => {
@@ -139,52 +140,59 @@ describe('Class self-assessment submission', () => {
 
   test('an enrolled student submits without any request', () => {
     expect(classObj.getSelfAssessmentRequest()).toBeNull();
-    const enrollment = classObj.submitSelfAssessment(BRUNO_CPF, { Requirements: 'MPA' });
+    const enrollment = classObj.submitSelfAssessment(BRUNO_CPF, { Requirements: 'MPA' }, TODAY);
     expect(enrollment.getStudent().getCPF()).toBe(BRUNO_CPF);
     expect(stored()).toEqual([{ goal: 'Requirements', grade: 'MPA' }]);
   });
 
-  test('the request and its deadline never prevent a submission', () => {
+  test('once requested, a submission is accepted up to, and including, the deadline', () => {
     classObj.requestSelfAssessment('2026-10-20', '2026-10-08');
-    classObj.submitSelfAssessment(BRUNO_CPF, { Tests: 'MA' });
+    classObj.submitSelfAssessment(BRUNO_CPF, { Tests: 'MA' }, TODAY);
+    expect(stored()).toEqual([{ goal: 'Tests', grade: 'MA' }]);
+    classObj.submitSelfAssessment(BRUNO_CPF, { Tests: 'MPA' }, '2026-10-20');
+    expect(stored()).toEqual([{ goal: 'Tests', grade: 'MPA' }]);
+  });
+
+  test('without a request, a submission is accepted on any day', () => {
+    classObj.submitSelfAssessment(BRUNO_CPF, { Tests: 'MA' }, '2030-01-01');
     expect(stored()).toEqual([{ goal: 'Tests', grade: 'MA' }]);
   });
 
   test('a submission with a grade for each of the six goals is stored in the order of the goals', () => {
     // Sent in the reverse order of the goals
-    classObj.submitSelfAssessment(BRUNO_CPF, Object.fromEntries(Object.entries(ALL_GOALS).reverse()));
+    classObj.submitSelfAssessment(BRUNO_CPF, Object.fromEntries(Object.entries(ALL_GOALS).reverse()), TODAY);
     expect(stored()).toEqual(Object.entries(ALL_GOALS).map(([goal, grade]) => ({ goal, grade })));
   });
 
   test('updating a grade and leaving a goal without grade removes it', () => {
-    classObj.submitSelfAssessment(BRUNO_CPF, { Requirements: 'MPA', Tests: 'MANA' });
-    classObj.submitSelfAssessment(BRUNO_CPF, { Tests: 'MA' });
+    classObj.submitSelfAssessment(BRUNO_CPF, { Requirements: 'MPA', Tests: 'MANA' }, TODAY);
+    classObj.submitSelfAssessment(BRUNO_CPF, { Tests: 'MA' }, TODAY);
     expect(stored()).toEqual([{ goal: 'Tests', grade: 'MA' }]);
   });
 
   test('goals given an empty grade, or null, are goals without grade', () => {
-    classObj.submitSelfAssessment(BRUNO_CPF, { Requirements: '', Tests: 'MA', Design: null });
+    classObj.submitSelfAssessment(BRUNO_CPF, { Requirements: '', Tests: 'MA', Design: null }, TODAY);
     expect(stored()).toEqual([{ goal: 'Tests', grade: 'MA' }]);
   });
 
   describe('rejects, changing nothing', () => {
     const empty = new DomainError('Assign a grade to at least one goal');
-    beforeEach(() => classObj.submitSelfAssessment(BRUNO_CPF, { Requirements: 'MPA' }));
+    beforeEach(() => classObj.submitSelfAssessment(BRUNO_CPF, { Requirements: 'MPA' }, TODAY));
 
     test('an empty submission', () => {
-      expect(() => classObj.submitSelfAssessment(BRUNO_CPF, {})).toThrow(empty);
+      expect(() => classObj.submitSelfAssessment(BRUNO_CPF, {}, TODAY)).toThrow(empty);
       expect(stored()).toEqual([{ goal: 'Requirements', grade: 'MPA' }]);
     });
 
     test('a submission whose goals are all without grade, which would remove the last grade', () => {
-      expect(() => classObj.submitSelfAssessment(BRUNO_CPF, { Requirements: '' })).toThrow(empty);
-      expect(() => classObj.submitSelfAssessment(BRUNO_CPF, { Requirements: null, Tests: '' })).toThrow(empty);
+      expect(() => classObj.submitSelfAssessment(BRUNO_CPF, { Requirements: '' }, TODAY)).toThrow(empty);
+      expect(() => classObj.submitSelfAssessment(BRUNO_CPF, { Requirements: null, Tests: '' }, TODAY)).toThrow(empty);
       expect(stored()).toEqual([{ goal: 'Requirements', grade: 'MPA' }]);
     });
 
     test('grades that are not given by goal', () => {
       for (const grades of [undefined, null, 'MA', ['MA'], 10]) {
-        expect(() => classObj.submitSelfAssessment(BRUNO_CPF, grades))
+        expect(() => classObj.submitSelfAssessment(BRUNO_CPF, grades, TODAY))
           .toThrow(new DomainError('Grades must map each goal to its grade'));
       }
       expect(stored()).toEqual([{ goal: 'Requirements', grade: 'MPA' }]);
@@ -192,22 +200,29 @@ describe('Class self-assessment submission', () => {
 
     test('a grade that is not MANA, MPA or MA, even with valid grades in the same submission', () => {
       for (const grade of ['XYZ', 'ma', ' MA', 10, true]) {
-        expect(() => classObj.submitSelfAssessment(BRUNO_CPF, { Tests: 'MA', Design: grade }))
+        expect(() => classObj.submitSelfAssessment(BRUNO_CPF, { Tests: 'MA', Design: grade }, TODAY))
           .toThrow(new DomainError('Invalid grade. Must be MANA, MPA, or MA'));
       }
       expect(stored()).toEqual([{ goal: 'Requirements', grade: 'MPA' }]);
     });
 
     test('a goal that is not evaluated in the class', () => {
-      expect(() => classObj.submitSelfAssessment(BRUNO_CPF, { Tests: 'MA', Databases: 'MA' }))
+      expect(() => classObj.submitSelfAssessment(BRUNO_CPF, { Tests: 'MA', Databases: 'MA' }, TODAY))
         .toThrow(new DomainError('Databases is not a goal of the class'));
-      expect(() => classObj.submitSelfAssessment(BRUNO_CPF, { tests: 'MA' }))
+      expect(() => classObj.submitSelfAssessment(BRUNO_CPF, { tests: 'MA' }, TODAY))
         .toThrow(new DomainError('tests is not a goal of the class'));
       expect(stored()).toEqual([{ goal: 'Requirements', grade: 'MPA' }]);
     });
 
+    test('a submission after the deadline of the request', () => {
+      classObj.requestSelfAssessment('2026-10-20', '2026-10-08');
+      expect(() => classObj.submitSelfAssessment(BRUNO_CPF, { Tests: 'MA' }, '2026-10-21'))
+        .toThrow(new DomainError('The self-assessment deadline 20/10/2026 has passed'));
+      expect(stored()).toEqual([{ goal: 'Requirements', grade: 'MPA' }]);
+    });
+
     test('a student not enrolled in the class', () => {
-      expect(() => classObj.submitSelfAssessment('98765432100', { Tests: 'MA' }))
+      expect(() => classObj.submitSelfAssessment('98765432100', { Tests: 'MA' }, TODAY))
         .toThrow(new NotFoundError('Student not enrolled in this class'));
     });
   });

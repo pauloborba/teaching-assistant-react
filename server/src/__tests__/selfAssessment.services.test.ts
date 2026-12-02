@@ -73,11 +73,16 @@ describe('Services (self-assessment)', () => {
       .toEqual([{ goal: 'Design', grade: 'MPA' }]);
   });
 
-  test('accepts a submission whatever the date, with or without a request', () => {
+  test('accepts a submission without a request, and with one up to its deadline, but not after it', () => {
     services.submitSelfAssessment('12345678901', CLASS_ID, { Tests: 'MA' });
     services.requestSelfAssessment(CLASS_ID, '2026-10-20');
-    clock.set('2026-10-21');
+    clock.set('2026-10-20');
     expect(services.submitSelfAssessment('12345678901', CLASS_ID, { Tests: 'MPA' }).toJSON().selfAssessments)
+      .toEqual([{ goal: 'Tests', grade: 'MPA' }]);
+    clock.set('2026-10-21');
+    expect(() => services.submitSelfAssessment('12345678901', CLASS_ID, { Tests: 'MANA' }))
+      .toThrow('The self-assessment deadline 20/10/2026 has passed');
+    expect(classes.findClassById(CLASS_ID)!.findEnrollmentByStudentCPF('12345678901')!.toJSON().selfAssessments)
       .toEqual([{ goal: 'Tests', grade: 'MPA' }]);
   });
 

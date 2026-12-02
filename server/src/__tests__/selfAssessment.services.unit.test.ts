@@ -62,10 +62,10 @@ describe('Services (unit, with stubs)', () => {
     expect(classStub.cancelSelfAssessmentRequest).toHaveBeenCalled();
   });
 
-  test('submitSelfAssessment passes the clean CPF and the grades as given', () => {
+  test('submitSelfAssessment passes the clean CPF, the grades as given and today', () => {
     const grades = { Tests: 'MA', Design: '' };
     expect(services.submitSelfAssessment('123.456.789-01', 'ESS-2026-2', grades)).toBe(enrollment);
-    expect(classStub.submitSelfAssessment).toHaveBeenCalledWith('12345678901', grades);
+    expect(classStub.submitSelfAssessment).toHaveBeenCalledWith('12345678901', grades, '2026-10-15');
   });
 
   test('an unknown class is not found, and neither the class nor the requests service is asked', () => {
