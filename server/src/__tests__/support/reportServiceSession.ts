@@ -118,7 +118,7 @@ export class ReportServiceSession {
   }
 
   /** Serve a real, same-origin React build and API on an isolated loopback port. */
-  async startBrowserServer(buildDirectory: string): Promise<{ server: Server; url: string }> {
+  async startBrowserServer(buildDirectory: string, port = 0): Promise<{ server: Server; url: string }> {
     if (!existsSync(join(buildDirectory, 'index.html'))) {
       throw new Error('Missing report E2E build. See client/REPORT_E2E_TESTING.md.');
     }
@@ -129,21 +129,21 @@ export class ReportServiceSession {
       next();
     });
     this.app.use(express.static(buildDirectory));
-    return this.startApiServer();
+    return this.startApiServer(port);
   }
 
-  /** Start the real API on a free loopback port, without a React build. */
-  async startApiServer(): Promise<{ server: Server; url: string }> {
+  /** Start the real API on loopback; port 0 lets the OS choose a free port. */
+  async startApiServer(port = 0): Promise<{ server: Server; url: string }> {
     const server = await new Promise<Server>((resolve, reject) => {
-      const listening = this.app.listen(0, '127.0.0.1');
+      const listening = this.app.listen(port, '127.0.0.1');
       listening.once('error', reject);
       listening.once('listening', () => {
         listening.removeListener('error', reject);
         resolve(listening);
       });
     });
-    const { port } = server.address() as AddressInfo;
-    return { server, url: `http://127.0.0.1:${port}` };
+    const address = server.address() as AddressInfo;
+    return { server, url: `http://127.0.0.1:${address.port}` };
   }
 
   async getReport(path: string) {
