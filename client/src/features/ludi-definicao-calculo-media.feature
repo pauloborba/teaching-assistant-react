@@ -36,7 +36,7 @@ Feature: Definição do cálculo de média
 
   Scenario: arredondamento da média para 1 casa decimal sempre para cima
     Given estou na página "Registro de Notas"
-    And a opção "média simples" está selecionada
+    And a opção "Numérico de 0 a 10 sem pesos" está selecionada
     And na linha da aluna "Marina" vejo as notas "10","9","8", "6", "6", "-" e média "-"
     When registro a nota "2" na última nota
     Then na linha da aluna "Marina" vejo as notas "10","9","8", "6", "6", "2" e média "6.9"
@@ -111,7 +111,7 @@ Feature: Definição do cálculo de média
     And defino os pesos das avaliações como "1", "3", "3", "4", "1" e "5"
     And confirmo a gravação dos dados
     Then o sistema recusa o armazenamento
-    And exibe uma mensagem de erro informando que a soma dos pesos deve resultar 10.
+    And exibe uma mensagem de erro informando que a soma dos pesos deve resultar 10
 
   Scenario: Tentativa de configuração com média mínima para a prova final maior que a nota de corte
     Given eu acesso o sistema na página de configurações da turma "Física 3"

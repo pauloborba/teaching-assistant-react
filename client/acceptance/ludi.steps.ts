@@ -32,7 +32,6 @@ const LAST_GOAL = EVALUATION_GOALS[EVALUATION_GOALS.length - 1];
 /** The names the feature uses for the models, and the values the system uses. */
 const MODELS: Record<string, 'simple' | 'weighted' | 'concepts'> = {
   'Numérico de 0 a 10 sem pesos': 'simple',
-  'média simples': 'simple',
   'Numérico de 0 a 10 com pesos': 'weighted',
   'Conceitos (MA, MPA, MANA)': 'concepts'
 };
@@ -42,7 +41,7 @@ const SETTINGS_ERROR = '[data-testid="average-calculation-settings"] [role="aler
 const ERRORS: Record<string, { selector: string; text: string }> = {
   'a nota de corte deve estar entre 0 e 10':
     { selector: SETTINGS_ERROR, text: 'The passing average must be between 0 and 10' },
-  'a soma dos pesos deve resultar 10.':
+  'a soma dos pesos deve resultar 10':
     { selector: SETTINGS_ERROR, text: 'The sum of the goal weights must be 10' },
   'a média mínima para a prova final deve estar entre 0 e a nota de corte':
     { selector: SETTINGS_ERROR, text: 'The minimum average for the final exam must be between 0 and the passing average' },
