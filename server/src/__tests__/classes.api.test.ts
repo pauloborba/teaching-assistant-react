@@ -33,7 +33,7 @@ const weightedModel = {
   model: 'weighted', minimumAverageToPass: 7, minimumAverageForFinalExam: 3,
   goalWeights: { Requirements: 1, 'Configuration Management': 1, 'Project Management': 1, Design: 1, Tests: 1, Refactoring: 5 }
 };
-const conceptsModel = { model: 'concepts' };
+const conceptsModel = { model: 'concepts', minimumAverageToPass: 7, minimumAverageForFinalExam: 3 };
 const defineModel = (body: object, classId = softwareEngineeringId) =>
   request(app).put(specificationPath(classId)).send(body);
 
@@ -391,11 +391,10 @@ describe('Average calculation specification endpoint', () => {
     expect(response.body.averageCalculationSpecification).toMatchObject(weightedModel);
   });
 
-  test('defines the concepts model, with no averages', async () => {
+  test('defines the concepts model with both averages', async () => {
     const response = await defineModel(conceptsModel).expect(200);
-    expect(response.body.averageCalculationSpecification.model).toBe('concepts');
-    expect(response.body.averageCalculationSpecification.minimumAverageToPass).toBeNull();
-    expect(response.body.gradingThresholds).toBeNull();
+    expect(response.body.averageCalculationSpecification).toMatchObject(conceptsModel);
+    expect(response.body.gradingThresholds).toEqual({ minimumAverageToPass: 7, minimumAverageForFinalExam: 3 });
   });
 
   test('answers 404 for an unknown class', async () => {

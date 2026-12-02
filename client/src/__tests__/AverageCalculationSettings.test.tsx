@@ -43,12 +43,12 @@ describe('AverageCalculationSettings', () => {
     expect(screen.queryByText('Define the average calculation model before recording grades.')).not.toBeInTheDocument();
   });
 
-  test('hides the averages and the weights in the concepts model', async () => {
+  test('shows the averages but not the weights in the concepts model', async () => {
     const user = userEvent.setup();
     render(<AverageCalculationSettings classObj={classWith({})} onSaved={jest.fn()} />);
     await user.selectOptions(screen.getByLabelText('Model:'), 'concepts');
-    expect(screen.queryByLabelText('Passing average:')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Minimum average for the final exam:')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Passing average:')).toBeInTheDocument();
+    expect(screen.getByLabelText('Minimum average for the final exam:')).toBeInTheDocument();
     expect(screen.queryByLabelText('Requirements')).not.toBeInTheDocument();
   });
 

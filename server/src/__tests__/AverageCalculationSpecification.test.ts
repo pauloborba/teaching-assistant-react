@@ -17,7 +17,7 @@ const evaluationsOf = (grades: (EvaluationGrade | '-')[]): Evaluation[] =>
 const simple = () => AverageCalculationSpecification.forModel('simple', { minimumAverageToPass: 7, minimumAverageForFinalExam: 3 });
 const weighted = (goalWeights: Record<string, number>) =>
   AverageCalculationSpecification.forModel('weighted', { minimumAverageToPass: 7, minimumAverageForFinalExam: 3, goalWeights });
-const concepts = () => AverageCalculationSpecification.forModel('concepts');
+const concepts = () => AverageCalculationSpecification.forModel('concepts', { minimumAverageToPass: 7, minimumAverageForFinalExam: 3 });
 
 const weightsOf = (values: number[]) => Object.fromEntries(EVALUATION_GOALS.map((goal, index) => [goal, values[index]]));
 
@@ -40,12 +40,10 @@ describe('AverageCalculationSpecification rules', () => {
     expect(Object.values(specification.toJSON().goalWeights)).toEqual([1, 1, 1, 1, 1, 5]);
   });
 
-  test('the concepts model has no weights and no averages to classify students', () => {
-    const specification = AverageCalculationSpecification.forModel('concepts', { minimumAverageToPass: 7, minimumAverageForFinalExam: 3 });
+  test('the concepts model has no weights, but has both averages to classify students', () => {
+    const specification = concepts();
     expect(specification.getModel()).toBe('concepts');
-    expect(specification.getMinimumAverageToPass()).toBeNull();
-    expect(specification.getMinimumAverageForFinalExam()).toBeNull();
-    expect(specification.getGradingThresholds()).toBeNull();
+    expect(specification.getGradingThresholds()).toEqual({ minimumAverageToPass: 7, minimumAverageForFinalExam: 3 });
     expect(Object.values(specification.toJSON().goalWeights)).toEqual([1, 1, 1, 1, 1, 1]);
   });
 

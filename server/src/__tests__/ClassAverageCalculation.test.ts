@@ -20,7 +20,7 @@ const weighted = () => AverageCalculationSpecification.forModel('weighted', {
   minimumAverageForFinalExam: 3,
   goalWeights: Object.fromEntries(EVALUATION_GOALS.map((goal, index) => [goal, index === 5 ? 5 : 1]))
 });
-const concepts = () => AverageCalculationSpecification.forModel('concepts');
+const concepts = () => AverageCalculationSpecification.forModel('concepts', { minimumAverageToPass: 7, minimumAverageForFinalExam: 3 });
 
 /** A class with the given specification and Ana enrolled, optionally with a grade in Requirements. */
 const classWith = (specification: AverageCalculationSpecification, grade?: 'MA' | number): Class => {
@@ -77,9 +77,9 @@ describe('Class average calculation specification', () => {
     expect(classObj.getAverageCalculationSpecification().getModel()).toBe('simple');
   });
 
-  test('serializes the grading thresholds of a numeric model', () => {
+  test('serializes the grading thresholds of every model', () => {
     expect(classWith(simple()).toJSON().gradingThresholds).toEqual({ minimumAverageToPass: 7, minimumAverageForFinalExam: 3 });
-    expect(classWith(concepts()).toJSON().gradingThresholds).toBeNull();
+    expect(classWith(concepts()).toJSON().gradingThresholds).toEqual({ minimumAverageToPass: 7, minimumAverageForFinalExam: 3 });
   });
 });
 

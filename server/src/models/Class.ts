@@ -70,19 +70,25 @@ export class Class {
    * that matches the grades already recorded; the averages can always change.
    */
   setAverageCalculationSpecification(specification: AverageCalculationSpecification): void {
-    const currentModel = this.averageCalculationSpecification.getModel();
-    const newModel = specification.getModel();
-
-    if (this.hasGrades() && currentModel !== newModel) {
-      if (currentModel === null) {
-        if (!this.gradesMatchModel(newModel))
-          throw new DomainError('The model is not compatible with the grades already recorded in the class');
-      } else if (!(isNumericModel(currentModel) && isNumericModel(newModel))) {
-        throw new DomainError('The model cannot be changed in a class that already has grades');
-      }
-    }
-
+    this.checkModelCanBeChanged(specification.getModel());
     this.averageCalculationSpecification = specification;
+  }
+
+  /**
+   * Checks that the class can switch to the given model, whatever averages
+   * and weights come with it; it can be checked before those are validated.
+   */
+  checkModelCanBeChanged(newModel: AverageCalculationModel | null): void {
+    const currentModel = this.averageCalculationSpecification.getModel();
+    if (!this.hasGrades() || currentModel === newModel) {
+      return;
+    }
+    if (currentModel === null) {
+      if (!this.gradesMatchModel(newModel))
+        throw new DomainError('The model is not compatible with the grades already recorded in the class');
+    } else if (!(isNumericModel(currentModel) && isNumericModel(newModel))) {
+      throw new DomainError('The model cannot be changed in a class that already has grades');
+    }
   }
 
   /**

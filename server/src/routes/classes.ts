@@ -106,6 +106,8 @@ export function classRoutes(classes: Classes, onStateChanged: () => void): Route
     if (!classObj) {
       throw notFound('Class not found');
     }
+    // a forbidden model change is reported as such, whatever averages come with it
+    classObj.checkModelCanBeChanged(model);
     classObj.setAverageCalculationSpecification(AverageCalculationSpecification.forModel(model, options));
     onStateChanged();
     res.json(classObj.toJSON());

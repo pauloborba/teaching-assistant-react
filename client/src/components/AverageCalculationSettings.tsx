@@ -5,7 +5,6 @@ import {
   AverageCalculationModel,
   AverageCalculationSpecification,
   DefineAverageCalculationSpecificationRequest,
-  isNumericModel,
   WEIGHTED_MODEL_WEIGHTS_SUM
 } from '../types/AverageCalculationSpecification';
 import { classService } from '../services/ClassService';
@@ -45,9 +44,9 @@ const numberTyped = (value: string): number | undefined =>
   value.trim() === '' ? undefined : Number(value.replace(',', '.'));
 
 /**
- * Form to define how the averages of a class are computed: the model and,
- * in the numeric ones, the passing average, the minimum average for the
- * final exam and (with weights) the weight of each goal. The rules are
+ * Form to define how the averages of a class are computed: the model, the
+ * passing average, the minimum average for the final exam and, in the
+ * model with weights, the weight of each goal. The rules are
  * checked by the server, whose messages are shown here.
  */
 const AverageCalculationSettings: React.FC<AverageCalculationSettingsProps> = ({ classObj, onSaved }) => {
@@ -76,9 +75,6 @@ const AverageCalculationSettings: React.FC<AverageCalculationSettingsProps> = ({
   const weightsSum = form.weights.reduce((sum, weight) => sum + (numberTyped(weight) ?? 0), 0);
 
   const requestFor = (model: AverageCalculationModel): DefineAverageCalculationSpecificationRequest => {
-    if (!isNumericModel(model)) {
-      return { model };
-    }
     return {
       model,
       minimumAverageToPass: numberTyped(form.passingAverage),
@@ -132,7 +128,7 @@ const AverageCalculationSettings: React.FC<AverageCalculationSettingsProps> = ({
         </select>
       </div>
 
-      {isNumericModel(form.model || null) && (
+      {form.model !== '' && (
         <div className="form-row average-calculation-averages">
           <div className="form-group">
             <label htmlFor="passingAverage">Passing average:</label>

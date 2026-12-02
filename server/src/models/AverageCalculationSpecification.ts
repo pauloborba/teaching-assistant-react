@@ -7,7 +7,8 @@ type Goal = string;
  * The ways a class can compute its students' averages:
  * - simple: numeric grades from 0 to 10, every goal with the same weight;
  * - weighted: numeric grades from 0 to 10, goal weights that sum to 10;
- * - concepts: MA, MPA and MANA grades, no weights and no passing average.
+ * - concepts: MA, MPA and MANA grades, every goal with the same weight.
+ * Every model has a passing average and a minimum average for the final exam.
  */
 export const AVERAGE_CALCULATION_MODELS = ['simple', 'weighted', 'concepts'] as const;
 
@@ -18,7 +19,7 @@ export function isAverageCalculationModel(value: unknown): value is AverageCalcu
     return (AVERAGE_CALCULATION_MODELS as readonly unknown[]).includes(value);
 }
 
-/** Whether a model takes numeric grades (and therefore a passing average). */
+/** Whether a model takes numeric grades rather than concepts. */
 export function isNumericModel(model: AverageCalculationModel | null): boolean {
     return model === 'simple' || model === 'weighted';
 }
@@ -72,19 +73,18 @@ export class AverageCalculationSpecification {
             throw new DomainError("The sum of the goal weights cannot be zero.");
 
         this.model = rules?.model ?? null;
-        // the concepts model has no numeric averages to compare with
-        this.minimumAverageToPass = isNumericModel(this.model) ? rules?.minimumAverageToPass ?? null : null;
-        this.minimumAverageForFinalExam = isNumericModel(this.model) ? rules?.minimumAverageForFinalExam ?? null : null;
+        this.minimumAverageToPass = rules?.minimumAverageToPass ?? null;
+        this.minimumAverageForFinalExam = rules?.minimumAverageForFinalExam ?? null;
 
         this.validateRules();
     }
 
     private validateRules(): void {
-        if (this.model !== null && !isAverageCalculationModel(this.model))
-            throw new DomainError('Unknown average calculation model');
-
-        if (!isNumericModel(this.model))
+        if (this.model === null)
             return;
+
+        if (!isAverageCalculationModel(this.model))
+            throw new DomainError('Unknown average calculation model');
 
         if (!isNumericGrade(this.minimumAverageToPass))
             throw new DomainError('The passing average must be between 0 and 10');
@@ -142,7 +142,7 @@ export class AverageCalculationSpecification {
 
     /**
      * The averages that classify a student as approved, at the final exam or
-     * failed; null in the concepts model and in a class with no rules yet.
+     * failed; null only in a class with no rules yet.
      */
     getGradingThresholds(): GradingThresholds | null {
         if (this.minimumAverageToPass === null || this.minimumAverageForFinalExam === null)
@@ -273,7 +273,16 @@ export class AverageCalculationSpecification {
             }
             : null;
 
-        return new AverageCalculationSpecification(gradeWeights as Map<any, number>, goalWeights as Map<any, number>, rules);
+        try {
+            return new AverageCalculationSpecification(gradeWeights as Map<any, number>, goalWeights as Map<any, number>, rules);
+        } catch (error) {
+            // Rules that no longer satisfy the current rules (e.g. a concepts model saved
+            // before it had averages) are dropped rather than the whole class: the class
+            // is read with no rules defined and keeps its grades
+            if (rules === null || !(error instanceof DomainError))
+                throw error;
+            return new AverageCalculationSpecification(gradeWeights as Map<any, number>, goalWeights as Map<any, number>);
+        }
     }
 
 }

@@ -8,7 +8,7 @@ export const AVERAGE_CALCULATION_MODELS = ['simple', 'weighted', 'concepts'] as 
 
 export type AverageCalculationModel = typeof AVERAGE_CALCULATION_MODELS[number];
 
-/** Whether a model takes numeric grades (and therefore the grading averages). */
+/** Whether a model takes numeric grades rather than concepts. */
 export const isNumericModel = (model: AverageCalculationModel | null | undefined): boolean =>
   model === 'simple' || model === 'weighted';
 
