@@ -14,6 +14,7 @@ The application helps a professor:
 - create, edit, list, and delete class offerings;
 - enroll registered students in classes;
 - assign one of `MANA`, `MPA`, or `MA` to six learning goals;
+- generate class performance reports with academic statistics, charts and student filters;
 - compare class-level results with Pearson correlation;
 - persist students, classes, enrollments, evaluations, and some grade metadata
   in a JSON file.
@@ -30,6 +31,7 @@ file after each successful mutation.
 ├── package.json                 Root workspace scripts
 ├── README.md                    Setup, API, deployment, and project overview
 ├── install-deps.sh              Convenience dependency installer
+├── cypress/                     Maintained Cypress acceptance specifications and steps
 ├── features/                    Older/root-level Cucumber feature files
 ├── stepDefinitions/             Older/root-level Cucumber step definitions
 ├── .vscode/                     Debug and task launch configurations
@@ -40,7 +42,7 @@ file after each successful mutation.
 
 `node_modules`, build output, caches, and generated reports are not application
 source. The source of truth is the tracked files under `client/src`,
-`server/src`, and (for the unfinished second UI) `ta-gui/src`.
+`server/src`, `cypress/e2e`, `cypress/support`, and (for the unfinished second UI) `ta-gui/src`.
 
 ## 3. How to run it
 
@@ -117,8 +119,8 @@ error handler. It owns no domain state itself.
   classes and build correlation results.
 - [`enrollments.ts`](server/src/routes/enrollments.ts): enroll/unenroll students,
   list enrollments, read averages, and add/update/remove evaluations.
-- [`reports.ts`](server/src/routes/reports.ts): returns the current report
-  placeholder for one class.
+- [`reports.ts`](server/src/routes/reports.ts): generates class performance
+  reports and handles performance comparison requests.
 - [`gradeImport.ts`](server/src/routes/gradeImport.ts): explicitly returns 501;
   it does not accept or store uploads yet.
 - [`validation.ts`](server/src/routes/validation.ts): small runtime type guards
@@ -205,11 +207,17 @@ not know about Express or the JSON file.
 
 ### Reports
 
-[`Report.ts`](server/src/models/Report.ts) defines the intended report shape
-(class metadata, enrollment count, averages, approval counts, goal performance,
-student rows, timestamp), but `generate()` currently returns zero/empty
-placeholders. All private calculation helpers are also stubs. The endpoint is
-therefore structurally present but not a real grade report.
+[`Report.ts`](server/src/models/Report.ts) generates class metadata, enrollment
+counts, averages, academic status counts, goal performance, student rows and a
+generation timestamp without modifying the academic state. It uses the stored
+post-final average first, then the stored pre-final average, or calculates an
+average using the class specification when neither exists. The status rules
+prioritize failed attendance and distinguish direct approval, pending final exam,
+approval after the final exam and failure. Students without academic results are
+excluded from the individual results. Grade and absence failure counts are
+available to [`Comparison.ts`](server/src/models/Comparison.ts), which reuses
+`Report.generate()` for class statistics. The individual report endpoint returns
+400 when no grades are available and 404 when the class does not exist.
 
 ## 7. Persistence
 
@@ -267,7 +275,8 @@ All API paths are under `http://localhost:3005/api`. JSON errors use
 | PUT | `/classes/:id` | Changes topic/year/semester and therefore the ID |
 | DELETE | `/classes/:id` | Removes a class; returns 204 |
 | POST | `/classes/correlation` | Body: `{ classIds, variables }`; returns correlation results |
-| GET | `/classes/:id/report` | Returns the report placeholder |
+| GET | `/classes/:id/report` | Class performance report; 400 without grades, 404 for unknown class |
+| POST | `/classes/comparison` | Compares performance metrics for selected classes |
 | POST | `/classes/gradeImport/:id` | Returns 501; import is not implemented |
 
 ### Enrollments and evaluations
@@ -320,7 +329,13 @@ selection in the evaluations tab is saved in `localStorage` under
   student loading, editing, and the enrollment modal.
 - [`ClassForm.tsx`](client/src/components/ClassForm.tsx) creates or renames a
   class. The UI offers the current year ±5 and semesters 1/2.
-- [`ClassList.tsx`](client/src/components/ClassList.tsx) renders class actions.
+- [`ClassList.tsx`](client/src/components/ClassList.tsx) renders class actions,
+  including opening the class report.
+- [`ReportModal.tsx`](client/src/components/ReportModal.tsx) loads the report
+  through `ClassService.getClassReport` and handles loading and errors. Its
+  specialized components render status tables and SVG charts, goal performance
+  and filtered student results. [`useReportDialog.ts`](client/src/hooks/useReportDialog.ts)
+  manages modal focus, keyboard navigation and cleanup.
 - [`EnrollmentModal.tsx`](client/src/components/EnrollmentModal.tsx) selects
   available registered students and sends enrollment requests in parallel.
 - [`Evaluations.tsx`](client/src/components/Evaluations.tsx) loads classes,
@@ -331,7 +346,8 @@ selection in the evaluations tab is saved in `localStorage` under
 - [`ImportGrade.tsx`](client/src/components/ImportGrade.tsx) only renders the
   heading “Grade Import”; it does not call the 501 API.
 
-[`client/src/App.css`](client/src/App.css) contains all React styling.
+[`client/src/App.css`](client/src/App.css) contains shared React styling;
+[`Report.css`](client/src/components/Report.css) contains report-specific styles.
 [`client/public/index.html`](client/public/index.html) is the HTML shell used
 by Create React App.
 
@@ -407,7 +423,7 @@ evaluation UI. [`client/src/setupTests.ts`](client/src/setupTests.ts) installs
 Testing Library matchers, while `client/src/test-support/fixtures.ts` provides
 test data.
 
-Browser acceptance tests use Cucumber + Puppeteer:
+The original student-management acceptance tests use Cucumber + Puppeteer:
 
 ```bash
 npm run dev
@@ -421,9 +437,28 @@ configuration forces `tsconfig.test.json` because test steps need CommonJS
 module behavior. The root `features/` and `stepDefinitions/` are an older
 parallel test location and are not the path used by the client script.
 
-`cypress.json` is a small legacy configuration pointing at those root-level
-feature/step-definition directories; the current package scripts do not invoke
-Cypress.
+The maintained report, comparison, spreadsheet import and correlation acceptance
+specifications are in `cypress/e2e/`, with JavaScript step definitions. The current
+Cypress runner uses [`cypress.config.ts`](cypress.config.ts) and the Cucumber
+preprocessor. The root `cypress.json` is legacy configuration.
+
+The report has 47 scenarios: 27 GUI cases with controlled HTTP responses, 16
+service cases with a real isolated Express API and 4 end-to-end cases with the
+real React build and API. Service and E2E use fresh in-memory academic data per
+scenario. GUI uses the client on port 3004; E2E serves the dedicated build from
+port 3006; service tests use temporary loopback ports. From the repository root
+(Bash/Cygwin):
+
+```bash
+npm run build --prefix server
+BUILD_PATH=build-report-e2e REACT_APP_API_URL=. npm run build --prefix client
+# In a separate terminal: npm run client
+npm run test:report
+```
+
+See the [GUI](client/REPORT_GUI_TESTING.md),
+[service](server/REPORT_SERVICE_TESTING.md) and [E2E](client/REPORT_E2E_TESTING.md)
+guides for individual commands and isolation details.
 
 ## 12. Build and debug configuration
 
@@ -448,7 +483,10 @@ These are current implementation facts, not recommendations:
 1. Average calculation is implemented as a standalone specification, but
    `Enrollment` does not invoke it; stored averages remain null unless loaded
    from data or set programmatically.
-2. The report endpoint returns a placeholder with zero counts and empty lists.
+2. The report uses stored averages when available, otherwise it calculates an
+   average from recorded concepts. Academic policy questions about partial grades,
+   attendance-only results and rounding are documented in
+   [`report-service.feature`](cypress/e2e/report-service.feature).
 3. Grade import is unfinished in both layers: the server returns 501, while
    the React file picker never submits the selected file.
 4. Deleting a student leaves enrollments behind, because classes store student

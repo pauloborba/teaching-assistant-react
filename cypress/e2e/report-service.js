@@ -64,7 +64,10 @@ Given('class {string} uses these goal weights for the report service:', (id, tab
 When('I request the report service with GET {string}', route => {
   return cy.task('report:snapshot').then(snapshot => {
     beforeState = snapshot;
-    startedAt = Date.now();
+    // Use the same Node.js clock as the isolated Express server.
+    return cy.task('report:now');
+  }).then(time => {
+    startedAt = time;
     return cy.request({
       method: 'GET',
       url: `${origin}${route}`,
@@ -77,7 +80,9 @@ When('I request the report service with GET {string}', route => {
     });
   }).then(result => {
     response = result;
-    finishedAt = Date.now();
+    return cy.task('report:now');
+  }).then(time => {
+    finishedAt = time;
   });
 });
 

@@ -111,11 +111,18 @@ export function makeReportGuiSession() {
   }
   return { addReport, addUngradedClass, reportFor, holdReport, releaseReport, releaseAllReports, intercept };
 }
+export function sortRows(rows) {
+  return [...rows].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+}
+
+export function readTableRows(rows) {
+  return Array.from(rows, row => Array.from(row.querySelectorAll('td'), cell => cell.textContent.trim()));
+}
+
+// Compare all rows, including duplicates, independently of display order.
 export function expectRows(selector, expected) {
-  const sort = rows => [...rows].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  cy.get(selector).should($rows => {
-    const actual = Array.from($rows, row => Array.from(row.querySelectorAll('td'), cell => cell.textContent.trim()));
-    expect(sort(actual)).to.deep.equal(sort(expected));
+  return cy.get(selector).should($rows => {
+    expect(sortRows(readTableRows($rows))).to.deep.equal(sortRows(expected));
   });
 }
 

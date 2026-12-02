@@ -50,7 +50,7 @@ export interface IReportGenerator {
  * Generating statistics does not modify the class or its enrollments.
  */
 export class Report implements IReportGenerator {
-  private classObj: Class;
+  private readonly classObj: Class;
 
   constructor(classObj: Class) {
     this.classObj = classObj;
@@ -96,18 +96,7 @@ export class Report implements IReportGenerator {
       return this.round(avgBeforeFinal);
     }
 
-    const evaluations = enrollment.getEvaluations();
-    if (evaluations.length === 0) {
-      return 0;
-    }
-
-    const gradesByGoal = new Map<string, Grade>();
-    for (const evaluation of evaluations) {
-      gradesByGoal.set(evaluation.getGoal(), evaluation.getGrade());
-    }
-
-    const spec = this.classObj.getAverageCalculationSpecification();
-    return this.round(spec.calculateAverage(gradesByGoal));
+    return this.calculatePreFinalAverage(enrollment);
   }
 
   private calculateClassAverage(): number {

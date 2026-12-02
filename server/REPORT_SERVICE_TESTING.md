@@ -14,7 +14,7 @@ if required by the shared Cypress baseUrl check.
 
 ```sh
 npm run build --prefix server
-npx cypress run --browser chrome --spec "cypress/e2e/report-service.feature"
+npm run test:report:service
 npm test --prefix server -- --runInBand Report.test.ts
 ```
 

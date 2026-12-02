@@ -9,7 +9,7 @@ HTTP transport, Express routes and Report domain model. They complement (not rep
 ```sh
 npm run build --prefix server
 BUILD_PATH=build-report-e2e REACT_APP_API_URL=. npm run build --prefix client
-npx cypress run --browser chrome --spec "cypress/e2e/report-e2e.feature"
+npm run test:report:e2e
 ```
 
 Rebuild the dedicated client build whenever production client source changes.
@@ -42,7 +42,7 @@ serialization/formatting. Cypress normally saves screenshots of failed headless 
 Expected: 4 scenarios passed. For a visible browser:
 
 ```sh
-npx cypress run --headed --browser chrome --spec "cypress/e2e/report-e2e.feature"
+npm run test:report:e2e -- --headed
 ```
 
 The tests use neither the normal client nor the development API for the actual
@@ -62,7 +62,7 @@ npm test --prefix client -- --watchAll=false --runInBand
 npm run build --prefix server
 BUILD_PATH=build-report-e2e REACT_APP_API_URL=. npm run build --prefix client
 # In another terminal: npm run client
-npx cypress run --browser chrome --spec "cypress/e2e/report-*.feature"
+npm run test:report
 ```
 
 The suite does not redefine the shared comparison metrics, change the academic

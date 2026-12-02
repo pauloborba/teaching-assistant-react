@@ -16,14 +16,14 @@ npm run client
 In a second terminal:
 
 ```bash
-npx cypress run --browser chrome --spec "cypress/e2e/report-gui.feature"
+npm run test:report:gui
 ```
 
 The suite specifies 20 scenarios/outlines, expanded to 27 independent cases.
 The normal run is headless. To watch the interactions:
 
 ```bash
-npx cypress run --headed --browser chrome --spec "cypress/e2e/report-gui.feature"
+npm run test:report:gui -- --headed
 ```
 
 Cypress prints results in the terminal and normally saves screenshots of failed

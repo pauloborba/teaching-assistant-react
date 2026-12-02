@@ -101,16 +101,23 @@ running in a separate terminal for the GUI suite:
 npm run build --prefix server
 BUILD_PATH=build-report-e2e REACT_APP_API_URL=. npm run build --prefix client
 # In another terminal: npm run client
-npx cypress run --browser chrome --spec "cypress/e2e/report-*.feature"
+npm run test:report
 ```
 
 The report tests do not need the development API. Keep port 3006 free for the
 isolated E2E server. Service scenarios use ephemeral loopback ports. The
 executed report specifications and their JavaScript steps are in `cypress/e2e/`.
-The original `features/report.feature` is retained as a historical specification,
-not part of the implemented acceptance suite. Other features may modify data
-in the development server; use disposable academic data when running them.
-The default `npm run test:cucumber` remains the student-management suite.
+These three Cypress specifications are the maintained acceptance criteria for
+class reports. Run them separately with `npm run test:report:gui`,
+`npm run test:report:service`, or `npm run test:report:e2e`. Other features may
+modify data in the development server; use disposable academic data when running
+them. The default `npm run test:cucumber` remains the student-management suite.
+If Puppeteer cannot locate its bundled Chrome, set `PUPPETEER_EXECUTABLE_PATH`
+to a compatible installed Chrome executable. For example, on Windows/Cygwin:
+
+```bash
+PUPPETEER_EXECUTABLE_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe" GUI_HEADLESS=1 npm run test:cucumber
+```
 
 `client/CUCUMBER_TESTING.md` and `server/JEST_TESTING.md` describe how to write
 new tests of each kind.

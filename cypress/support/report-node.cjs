@@ -100,6 +100,8 @@ module.exports = {
     currentSession().setGoalWeights(id, rows);
     return null;
   },
+  // Bound service requests using the clock that generates report timestamps.
+  'report:now': () => Date.now(),
   'report:snapshot'() {
     return currentSession().snapshot();
   }

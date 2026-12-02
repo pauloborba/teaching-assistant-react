@@ -1,24 +1,16 @@
 import { After, Before, Given, Then, When } from '@badeball/cypress-cucumber-preprocessor';
 import {
   MODAL, STATUS_TABLE, GOAL_TABLE, STUDENT_TABLE, STUDENT_ROWS,
-  parseClassName, reportButton, selectFilter
+  parseClassName, reportButton, selectFilter, expectRows, readTableRows, sortRows
 } from '../support/report-gui';
 
 const ERROR = '[data-testid="error-message"]';
 const PIE = `${MODAL} [data-testid="status-chart-pie"]`;
 const FOOTER = `${MODAL} .report-footer`;
 const idOf = name => parseClassName(name).id;
-const order = (a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b));
-const sorted = rows => rows.slice().sort(order);
-const cells = $rows => Array.from($rows, row => Array.from(row.querySelectorAll('td'), cell => cell.textContent.trim()));
 const text = (selector, expected) => cy.get(selector).should('be.visible').and($element => {
   expect($element.text().trim()).to.equal(expected);
 });
-function sameRows(selector, table) {
-  return cy.get(selector).should($rows => {
-    expect(sorted(cells($rows))).to.deep.equal(sorted(table.rows()));
-  });
-}
 
 let origin;
 let visited;
@@ -88,20 +80,20 @@ Then('the integrated report should display {int} enrolled students and class ave
   text(`${MODAL} .report-summary`, `Enrolled Students: ${count}`);
   cy.get(STUDENT_TABLE).should('be.visible');
   return cy.get(`${STUDENT_TABLE} tbody tr`).should($rows => {
-    const allRows = cells($rows);
+    const allRows = readTableRows($rows);
     expect(allRows[0]).to.deep.equal(['Class Average', average, '']);
     expect(allRows.filter(row => row[0] === 'Class Average')).to.have.length(1);
     expect($rows[0].classList.contains('report-average-row')).to.equal(true);
   });
 });
 
-Then('the integrated status table should contain exactly:', table => sameRows(`${STATUS_TABLE} tbody tr`, table));
-Then('the integrated goal table should contain exactly:', table => sameRows(`${GOAL_TABLE} tbody tr`, table));
-Then('the integrated student list should contain exactly:', table => sameRows(STUDENT_ROWS, table));
+Then('the integrated status table should contain exactly:', table => expectRows(`${STATUS_TABLE} tbody tr`, table.rows()));
+Then('the integrated goal table should contain exactly:', table => expectRows(`${GOAL_TABLE} tbody tr`, table.rows()));
+Then('the integrated student list should contain exactly:', table => expectRows(STUDENT_ROWS, table.rows()));
 
 Then('the integrated goal table should include the row {string} with average {string}, MANA {int}, MPA {int}, MA {int} and {int} evaluated students', (goal, average, mana, mpa, ma, count) =>
   cy.get(`${GOAL_TABLE} tbody tr`).should($rows => {
-    expect(cells($rows).filter(row => row[0] === goal)).to.deep.equal([
+    expect(readTableRows($rows).filter(row => row[0] === goal)).to.deep.equal([
       [goal, average, String(mana), String(mpa), String(ma), String(count)]
     ]);
   }));
@@ -127,7 +119,7 @@ Then('the integrated pie chart should contain exactly:', table => {
       (element.getAttribute('data-testid') || '').replace('chart-segment-', ''),
       element.getAttribute('data-count') || '', element.getAttribute('data-percentage') || ''
     ]);
-    expect(sorted(actual)).to.deep.equal(sorted(table.rows()));
+    expect(sortRows(actual)).to.deep.equal(sortRows(table.rows()));
   });
 });
 
