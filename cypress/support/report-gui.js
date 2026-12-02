@@ -114,7 +114,11 @@ export function expectView(label) {
   }
 }
 export function reportSection(title) {
-  return cy.contains(`${MODAL} .report-section h4`, title).closest('.report-section');
+  const exactTitle = new RegExp(
+    `^${Cypress._.escapeRegExp(title)}$`
+  );
+  return cy.contains(`${MODAL} .report-section h4`, exactTitle)
+    .closest('.report-section');
 }
 const statusOfLabel = label => {
   const status = Object.keys(LABELS).find(key => LABELS[key] === label);
@@ -197,4 +201,21 @@ export function expectChart(rows) {
       expect(legend.sort()).to.deep.equal(rows.map(row => `${row.status}: ${row.students} (${row.percentage})`).sort());
     }
   });
+}
+
+// Exercise the actual select and number input, not React's internal state.
+export const THRESHOLD = `${MODAL} .report-filter-input`;
+export function selectFilter(label) {
+  return cy.get(FILTER).should('be.visible').then($select => {
+    const option = Array.from($select[0].options).find(item => item.textContent.trim() === label);
+    expect(option, `filter option: ${label}`).not.to.be.undefined;
+    const value = option.value;
+    cy.get(FILTER).select(value);
+    cy.get(FILTER).should('have.value', value);
+  });
+}
+export function enterThreshold(text) {
+  cy.get(THRESHOLD).should('be.visible').clear();
+  if (text !== '') cy.get(THRESHOLD).type(text);
+  return cy.get(THRESHOLD).should('have.value', text);
 }

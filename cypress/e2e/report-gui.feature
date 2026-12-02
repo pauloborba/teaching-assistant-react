@@ -123,3 +123,88 @@ Rule: Viewing and filtering a class performance report
             | In Final Exam     | 1        | 20%        |
             | Approved at Final | 1        | 20%        |
             | Not Approved      | 1        | 20%        |
+
+    Scenario Outline: Filter students by academic status
+        Given I am viewing the performance report for class "ESS 2026.2" as a "table"
+        When I filter the students by "<status>"
+        Then the student list should contain exactly "<students>"
+        And the student list should show <count> of 5 students
+        And the report summary should show 5 enrolled students
+        And the student table should display the class average 6.0 as its first row
+
+        Examples:
+            | status            | students               | count |
+            | Approved          | João Silva, Maria Costa | 2     |
+            | In Final Exam     | Pedro Alves            | 1     |
+            | Approved at Final | Bruno Melo             | 1     |
+            | Not Approved      | Ana Souza              | 1     |
+
+    Scenario: Filter students with grades below the class average
+        Given I am viewing the performance report for class "ESS 2026.2" as a "table"
+        When I filter the students by "Below class average"
+        Then the report should list the students with their final grades and statuses:
+            | student     | final grade | status        |
+            | Ana Souza   | 3.0         | Not Approved  |
+            | Pedro Alves | 5.0         | In Final Exam |
+        And the student list should show 2 of 5 students
+        And the report summary should show 5 enrolled students
+        And the student table should display the class average 6.0 as its first row
+
+    Scenario Outline: Filter students with final grades below a specified threshold
+        Given I am viewing the performance report for class "ESS 2026.2" as a "table"
+        And I have selected the student filter "Final grade below..."
+        When I enter "<threshold>" as the grade threshold
+        Then the student list should contain exactly "<students>"
+        And the student list should show <count> of 5 students
+        And the student table should display the class average 6.0 as its first row
+
+        Examples:
+            | threshold | students                                                   | count |
+            | 5         | Ana Souza                                                  | 1     |
+            | 5.5       | Ana Souza, Pedro Alves                                     | 2     |
+            | 10        | Ana Souza, João Silva, Maria Costa, Pedro Alves, Bruno Melo | 5     |
+
+    Scenario: Filter students with no matching results
+        Given I am viewing the performance report for class "ESS 2026.2" as a "table"
+        And I have selected the student filter "Final grade below..."
+        When I enter "0" as the grade threshold
+        Then the student list should show 0 of 5 students
+        And the students section should show "No students match this filter"
+        And no student rows should be displayed
+        And the student table should display the class average 6.0 as its first row
+
+    Scenario Outline: Enter an invalid grade threshold
+        Given I am viewing the performance report for class "ESS 2026.2" as a "table"
+        And I have selected the student filter "Final grade below..."
+        When I enter "<threshold>" as the grade threshold
+        Then the students section should show "Enter a grade between 0 and 10. No grade filter applied."
+        And the student list should contain exactly "Ana Souza, João Silva, Maria Costa, Pedro Alves, Bruno Melo"
+        And the student list should show 5 of 5 students
+        And the student table should display the class average 6.0 as its first row
+
+        Examples:
+            | threshold |
+            | -1        |
+            | 11        |
+
+    Scenario: Clear an invalid threshold and recover the filter
+        Given I am viewing the performance report for class "ESS 2026.2" as a "table"
+        And I have selected the student filter "Final grade below..."
+        And I have entered "11" as the grade threshold
+        When I clear the grade threshold
+        Then the grade threshold should be empty
+        And the threshold validation message should not be displayed
+        And the student list should contain exactly "Ana Souza, João Silva, Maria Costa, Pedro Alves, Bruno Melo"
+        And the student list should show 5 of 5 students
+
+    Scenario: Restore the complete list after filtering by threshold
+        Given I am viewing the performance report for class "ESS 2026.2" as a "table"
+        And I have selected the student filter "Final grade below..."
+        And I have entered "5" as the grade threshold
+        When I filter the students by "All students"
+        Then the student list should contain exactly "Ana Souza, João Silva, Maria Costa, Pedro Alves, Bruno Melo"
+        And the student list should show 5 of 5 students
+        And the grade threshold field should not be displayed
+        When I filter the students by "Final grade below..."
+        Then the grade threshold should be empty
+        And the student list should show 5 of 5 students

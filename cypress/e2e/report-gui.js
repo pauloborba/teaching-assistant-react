@@ -1,5 +1,5 @@
 import { Before, Given, When, Then } from '@badeball/cypress-cucumber-preprocessor';
-import { makeReportGuiSession, parseClassName, reportButton, expectRows, MODAL, STATUS_TABLE, STUDENT_TABLE, STUDENT_ROWS, selectView, expectView, expectChart, GOAL_TABLE, FILTER, reportSection } from '../support/report-gui';
+import { makeReportGuiSession, parseClassName, reportButton, expectRows, MODAL, STATUS_TABLE, STUDENT_TABLE, STUDENT_ROWS, selectView, expectView, expectChart, GOAL_TABLE, FILTER, reportSection, THRESHOLD, selectFilter, enterThreshold } from '../support/report-gui';
 
 let session;
 Before({ tags: '@report-gui' }, () => {
@@ -119,3 +119,28 @@ Then('the performance by goal section should show {string}', message => {
 });
 Then('no performance by goal table should be displayed', () => cy.get(GOAL_TABLE).should('not.exist'));
 Then('the status table should not be displayed', () => cy.get(STATUS_TABLE).should('not.exist'));
+
+// Keep the same filter actions for Given and When steps.
+Given('I have selected the student filter {string}', label => selectFilter(label));
+Given('I have entered {string} as the grade threshold', threshold => enterThreshold(threshold));
+When('I filter the students by {string}', label => selectFilter(label));
+When('I enter {string} as the grade threshold', threshold => enterThreshold(threshold));
+When('I clear the grade threshold', () => enterThreshold(''));
+
+Then('the student list should contain exactly {string}', names => {
+  const expected = names ? names.split(',').map(name => name.trim()).sort() : [];
+  cy.get(STUDENT_TABLE).should($table => {
+    const actual = Array.from($table[0].querySelectorAll('[data-testid="report-student-row"]'),
+      row => row.querySelector('td').textContent.trim()).sort();
+    expect(actual).to.deep.equal(expected);
+  });
+});
+Then('the students section should show {string}', message => {
+  reportSection('Students').should('contain.text', message);
+});
+Then('no student rows should be displayed', () => cy.get(STUDENT_ROWS).should('not.exist'));
+Then('the grade threshold should be empty', () => cy.get(THRESHOLD).should('have.value', ''));
+Then('the threshold validation message should not be displayed', () => {
+  cy.get(`${MODAL} #report-threshold-error`).should('not.exist');
+});
+Then('the grade threshold field should not be displayed', () => cy.get(THRESHOLD).should('not.exist'));
