@@ -47,6 +47,7 @@ describe('Evaluations', () => {
 
   test.each([
     [7, 'approved'],
+    [6.9, 'final'],
     [3, 'final'],
     [0, 'failed'],
     [null, null]
@@ -60,7 +61,7 @@ describe('Evaluations', () => {
     render(<Evaluations onError={jest.fn()} />);
     await user.selectOptions(await screen.findByLabelText('Select Class:'), softwareEngineering.id);
     const cell = within(screen.getByRole('row', { name: /Ana Lima/ })).getByTestId('numeric-average');
-    expect(cell.textContent).toBe(average == null ? '-' : String(average));
+    expect(cell.textContent).toBe(average == null ? '-' : average.toFixed(1));
     if (status) {
       expect(cell).toHaveClass(`average-${status}`);
     } else {
@@ -77,7 +78,7 @@ describe('Evaluations', () => {
     render(<Evaluations onError={jest.fn()} />);
     await user.selectOptions(await screen.findByLabelText('Select Class:'), softwareEngineering.id);
     const cell = within(screen.getByRole('row', { name: /Ana Lima/ })).getByTestId('numeric-average');
-    expect(cell.textContent).toBe('7');
+    expect(cell.textContent).toBe('7.0');
     expect(cell.className).toBe('evaluation-cell average-cell');
   });
 
