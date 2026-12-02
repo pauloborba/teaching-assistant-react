@@ -27,7 +27,6 @@
     "build": "react-scripts build",
     "test": "react-scripts test",
     "test:cucumber": "cucumber-js --config cucumber.js",
-    "test:cucumber:watch": "node ../node_modules/@cucumber/cucumber/bin/cucumber.js --config cucumber.js --watch",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {

@@ -10,7 +10,7 @@ in `cypress/support/report-node.cjs`.
 
 Install the existing workspace dependencies and compile the server first.
 The tests do not need a development API; keep the normal client on port 3004
-if required by the shared Cypress baseUrl check.
+for the shared Cypress baseUrl check.
 
 ```sh
 npm run build --prefix server

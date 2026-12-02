@@ -1,13 +1,15 @@
 #!/bin/bash
 
 # Script to run Cucumber tests for the student management system
+set -e
+cd "$(dirname "$0")"
 
 echo "🧪 Starting Cucumber Tests for Student Management System"
 echo "========================================================"
 
 # Check if both client and server are running
 check_server() {
-    if curl -s http://localhost:3005/api/students > /dev/null 2>&1; then
+    if curl -fsS http://localhost:3005/api/students > /dev/null 2>&1; then
         echo "✅ Server is running on port 3005"
         return 0
     else
@@ -18,7 +20,7 @@ check_server() {
 }
 
 check_client() {
-    if curl -s http://localhost:3004 > /dev/null 2>&1; then
+    if curl -fsS http://localhost:3004 > /dev/null 2>&1; then
         echo "✅ Client is running on port 3004"
         return 0
     else

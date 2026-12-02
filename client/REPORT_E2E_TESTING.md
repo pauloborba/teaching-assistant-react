@@ -9,6 +9,7 @@ HTTP transport, Express routes and Report domain model. They complement (not rep
 ```sh
 npm run build --prefix server
 BUILD_PATH=build-report-e2e REACT_APP_API_URL=. npm run build --prefix client
+# In a separate terminal: npm run client
 npm run test:report:e2e
 ```
 
@@ -46,7 +47,7 @@ npm run test:report:e2e -- --headed
 ```
 
 The tests use neither the normal client nor the development API for the actual
-E2E interactions. Keep the normal client running on port 3004 if required by
+E2E interactions. Keep the normal client running on port 3004 for
 the shared Cypress baseUrl check. Do not publish the dedicated build as a
 production artifact. A missing build or wrong API URL should be resolved by
 rebuilding, not by starting the development API.

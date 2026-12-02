@@ -11,11 +11,12 @@ React/Express commands.
 The application helps a professor:
 
 - register, edit, list, filter, and delete students;
+- import students from CSV/XLSX spreadsheets, optionally enrolling them in a class;
 - create, edit, list, and delete class offerings;
 - enroll registered students in classes;
 - assign one of `MANA`, `MPA`, or `MA` to six learning goals;
 - generate class performance reports with academic statistics, charts and student filters;
-- compare class-level results with Pearson correlation;
+- compare class performance metrics and calculate Pearson correlations across classes;
 - persist students, classes, enrollments, evaluations, and some grade metadata
   in a JSON file.
 
@@ -46,14 +47,15 @@ source. The source of truth is the tracked files under `client/src`,
 
 ## 3. How to run it
 
-Requirements are Node.js 18.14+ and npm 9+. From the repository root:
+The validated environment is Node.js 26.12.1 and npm 11.20.0. From the repository root:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-The root `package.json` uses npm workspaces for `client` and `server`.
+The root `package.json` uses npm workspaces for `client` and `server`, with a
+single root lockfile. See [TESTING.md](TESTING.md) for the full regression.
 `npm run dev` uses `concurrently` to run:
 
 - React development server: `http://localhost:3004`
@@ -115,6 +117,8 @@ error handler. It owns no domain state itself.
 
 - [`students.ts`](server/src/routes/students.ts): list/create/read/update/delete
   students. CPF path parameters may be formatted or plain digits.
+- [`studentImport.ts`](server/src/routes/studentImport.ts): multipart CSV/XLSX
+  upload, validation before mutation, duplicate handling and optional enrollment.
 - [`classes.ts`](server/src/routes/classes.ts): list/create/update/delete
   classes and build correlation results.
 - [`enrollments.ts`](server/src/routes/enrollments.ts): enroll/unenroll students,
@@ -262,6 +266,7 @@ All API paths are under `http://localhost:3005/api`. JSON errors use
 |---|---|---|
 | GET | `/students` | All students |
 | POST | `/students` | Requires string `name`, `cpf`, `email`; returns 201 |
+| POST | `/students/import` | Multipart `file` (CSV/XLSX), optional `classId`; returns imported, duplicated and enrolled counts |
 | GET | `/students/:cpf` | One student; formatted/plain CPF accepted |
 | PUT | `/students/:cpf` | Requires string `name` and `email`; CPF cannot change |
 | DELETE | `/students/:cpf` | Removes the registered student; returns 204 |
@@ -289,8 +294,9 @@ All API paths are under `http://localhost:3005/api`. JSON errors use
 | GET | `/classes/:id/enrollments/:cpf/evaluation` | Returns student plus stored `average` and `final_average` |
 | PUT | `/classes/:id/enrollments/:cpf/evaluation` | Body `{ goal, grade }`; empty grade removes that goal |
 
-The API currently does not expose a server-side student list import endpoint
-despite the React UI showing a sheet picker.
+Student spreadsheet import is implemented independently of grade import. The
+student upload validates the destination and all rows before mutating state.
+The grade import endpoint remains unimplemented.
 
 ## 9. React client
 
@@ -303,8 +309,8 @@ error callbacks down instead of using a global store.
 
 The three tabs are:
 
-- `StudentsTab`: class filter, student form, sheet-import placeholder, and list.
-- `Classes`: class form/list, enrollment modal, and correlation controls.
+- `StudentsTab`: class filter, student form, CSV/XLSX import, and list.
+- `Classes`: class form/list, enrollment modal, performance reports, comparison and correlation controls.
 - `Evaluations`: class selector and a matrix of student × learning goal grades.
 
 After mutations, components generally re-fetch the relevant resource. A class
@@ -323,8 +329,8 @@ selection in the evaluations tab is saved in `localStorage` under
 - [`StudentList.tsx`](client/src/components/StudentList.tsx) renders a table
   and confirms before deletion.
 - [`StudentListImport.tsx`](client/src/components/StudentListImport.tsx)
-  selects CSV/XLS/XLSX files, but does not upload or parse them. Its submit
-  handler currently stops after setting `isSubmitting`.
+  uploads CSV/XLSX files via the student service, shows feedback and refreshes
+  the student/class lists after success.
 - [`Classes.tsx`](client/src/components/Classes.tsx) coordinates class data,
   student loading, editing, and the enrollment modal.
 - [`ClassForm.tsx`](client/src/components/ClassForm.tsx) creates or renames a
@@ -425,10 +431,8 @@ test data.
 
 The original student-management acceptance tests use Cucumber + Puppeteer:
 
-```bash
-npm run dev
-npm run test:cucumber
-```
+Use a disposable API on port 3005 and the client on port 3004, then run
+`npm run test:cucumber` (see [TESTING.md](TESTING.md)).
 
 The feature files are in [`client/src/features`](client/src/features), step
 definitions in [`client/src/step-definitions`](client/src/step-definitions), and
@@ -445,7 +449,8 @@ preprocessor. The root `cypress.json` is legacy configuration.
 The report has 47 scenarios: 27 GUI cases with controlled HTTP responses, 16
 service cases with a real isolated Express API and 4 end-to-end cases with the
 real React build and API. Service and E2E use fresh in-memory academic data per
-scenario. GUI uses the client on port 3004; E2E serves the dedicated build from
+scenario. Every Cypress run requires the client on port 3004 for the baseUrl
+check; E2E serves the dedicated build from
 port 3006; service tests use temporary loopback ports. From the repository root
 (Bash/Cygwin):
 
@@ -460,6 +465,13 @@ See the [GUI](client/REPORT_GUI_TESTING.md),
 [service](server/REPORT_SERVICE_TESTING.md) and [E2E](client/REPORT_E2E_TESTING.md)
 guides for individual commands and isolation details.
 
+The group integration tests cover the four features together: four Jest/
+Supertest integration tests in `server/src/__tests__/group-features.integration.test.ts`
+and one Cypress scenario in `cypress/e2e/group-integration.feature`. The latter
+imports nine students through CSV/XLSX, records evaluations, checks reports,
+comparison and correlation before and after changes, and verifies data integrity.
+See [TESTING.md](TESTING.md) for the complete regression.
+
 ## 12. Build and debug configuration
 
 - Root `package.json` defines workspace orchestration, build, and test aliases.
@@ -467,9 +479,8 @@ guides for individual commands and isolation details.
   and Cucumber/test compilation.
 - `server/tsconfig.json` compiles the API to `dist`; `server/jest.config.json`
   configures Jest and coverage.
-- `package-lock.json`, `client/package-lock.json`, `server/package-lock.json`,
-  and `ta-gui/package-lock.json` lock dependencies for their respective
-  package contexts.
+- The root `package-lock.json` locks the client and server workspaces.
+  `ta-gui/package-lock.json` is independent (Angular starter).
 - `.gitignore` excludes generated/dependency files.
 - `.vscode/tasks.json` provides dependency-install and separate start tasks.
 - `.vscode/launch.json` launches the React client, Node server, Chrome, or the
