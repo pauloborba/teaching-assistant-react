@@ -33,8 +33,6 @@ file after each successful mutation.
 ├── README.md                    Setup, API, deployment, and project overview
 ├── install-deps.sh              Convenience dependency installer
 ├── cypress/                     Maintained Cypress acceptance specifications and steps
-├── features/                    Older/root-level Cucumber feature files
-├── stepDefinitions/             Older/root-level Cucumber step definitions
 ├── .vscode/                     Debug and task launch configurations
 ├── client/                      The working React front end
 ├── server/                      The working Express back end
@@ -438,13 +436,15 @@ The feature files are in [`client/src/features`](client/src/features), step
 definitions in [`client/src/step-definitions`](client/src/step-definitions), and
 configuration in [`client/cucumber.js`](client/cucumber.js). The Cucumber
 configuration forces `tsconfig.test.json` because test steps need CommonJS
-module behavior. The root `features/` and `stepDefinitions/` are an older
-parallel test location and are not the path used by the client script.
+module behavior. This standalone runner is reserved for the two student
+management scenarios.
 
-The maintained report, comparison, spreadsheet import and correlation acceptance
-specifications are in `cypress/e2e/`, with JavaScript step definitions. The current
-Cypress runner uses [`cypress.config.ts`](cypress.config.ts) and the Cucumber
-preprocessor. The root `cypress.json` is legacy configuration.
+The maintained report, comparison, spreadsheet import, correlation and group
+integration acceptance specifications are in `cypress/e2e/`, with JavaScript
+step definitions. Cypress uses [`cypress.config.ts`](cypress.config.ts) and
+`@badeball/cypress-cucumber-preprocessor`. The former root-level acceptance
+specifications and steps have been removed to avoid duplicate sources of truth;
+their history remains available in Git.
 
 The report has 47 scenarios: 27 GUI cases with controlled HTTP responses, 16
 service cases with a real isolated Express API and 4 end-to-end cases with the

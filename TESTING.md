@@ -21,11 +21,18 @@ PUPPETEER_SKIP_DOWNLOAD=true npm ci
 export PUPPETEER_EXECUTABLE_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe"
 ```
 
-The download-skip route is an alternative installation procedure, not the exact
-installation command used in the validated baseline. The external browser was
-verified by launching Puppeteer and by passing both standalone Cucumber cases.
+The download-skip route was also validated in the final React/Express checkout:
+`npm ci`, all three builds and all 341 tests passed with an installed Chrome.
+The external browser was verified by launching Puppeteer and by passing both
+standalone Cucumber cases.
 Alternatively, set `PUPPETEER_CACHE_DIR` to a fresh cache directory. Never delete
 another working checkout's dependencies or browser cache to diagnose an error.
+
+The maintained acceptance specs are under `cypress/e2e/`. Only the two
+standalone student-management scenarios remain in `client/src/features/`,
+with their TypeScript steps under `client/src/step-definitions/`.
+Comparison and correlation are run through Cypress, not standalone Cucumber
+profiles.
 
 ## 1. Install and compile
 
