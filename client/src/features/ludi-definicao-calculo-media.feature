@@ -28,9 +28,10 @@ Feature: Definição do cálculo de média
     Given o sistema não possui regras de cálculo definidas para a turma "Eletrônica"
     And eu acesso o sistema na página de configurações da turma
     When eu seleciono o modelo de avaliação "Conceitos (MA, MPA, MANA)"
+    And defino a média de corte para aprovação como "7.0"
+    And defino a média mínima para a prova final como "3.0"
     And confirmo a gravação dos dados
-    Then o sistema armazena o modelo qualitativo para a turma "Eletrônica"
-    And oculta o campo de média de corte numérica
+    Then o sistema armazena o modelo qualitativo, a nota de corte "7.0" e a média mínima para a prova final "3.0" para a turma "Eletrônica"
     And retorna uma mensagem de confirmação da configuração
 
   Scenario: arredondamento da média para 1 casa decimal sempre para cima
@@ -134,8 +135,6 @@ Feature: Definição do cálculo de média
     And a aluna "Marina" possui a nota "MA" na meta "Requirements" da turma "Engenharia de Software e Sistemas"
     And eu acesso o sistema na página de configurações da turma
     When eu seleciono o modelo de avaliação "Numérico de 0 a 10 sem pesos"
-    And defino a média de corte para aprovação como "7.0"
-    And defino a média mínima para a prova final como "3.0"
     And confirmo a gravação dos dados
     Then o sistema recusa o armazenamento
     And exibe uma mensagem de erro informando que o modelo não pode ser alterado em uma turma que já possui notas
@@ -157,8 +156,10 @@ Feature: Definição do cálculo de média
     And a aluna "Marina" possui a nota "MA" na meta "Requirements" da turma "Engenharia de Software e Sistemas"
     And eu acesso o sistema na página de configurações da turma
     When eu seleciono o modelo de avaliação "Conceitos (MA, MPA, MANA)"
+    And defino a média de corte para aprovação como "7.0"
+    And defino a média mínima para a prova final como "3.0"
     And confirmo a gravação dos dados
-    Then o sistema armazena o modelo qualitativo para a turma "Engenharia de Software e Sistemas"
+    Then o sistema armazena o modelo qualitativo, a nota de corte "7.0" e a média mínima para a prova final "3.0" para a turma "Engenharia de Software e Sistemas"
     And retorna uma mensagem de confirmação da configuração
 
   Scenario: Tentativa de definição de modelo incompatível com as notas já registradas em uma turma sem modelo
