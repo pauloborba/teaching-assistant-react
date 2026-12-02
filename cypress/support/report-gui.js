@@ -17,6 +17,7 @@ export const reportButton = name => `[data-testid="report-class-${parseClassName
 export function makeReportGuiSession() {
   const classes = new Map();
   const reports = new Map();
+  const gates = new Map();
   function addClass(name, students) {
     const identity = parseClassName(name);
     classes.set(identity.id, {
@@ -58,11 +59,31 @@ export function makeReportGuiSession() {
     if (!reply || reply.statusCode !== 200) throw new Error(`No successful report fixture for ${name}`);
     return reply.body;
   }
+  // Keep the HTTP response pending until the scenario explicitly releases it.
+  function holdReport(name) {
+    reportFor(name);
+    const id = parseClassName(name).id;
+    if (gates.has(id)) throw new Error(`Report already held: ${name}`);
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    gates.set(id, { pending, release });
+  }
+  function releaseReport() {
+    if (gates.size !== 1) throw new Error('Expected exactly one held report');
+    return cy.then(() => {
+      gates.forEach(gate => gate.release());
+    }).then(() => cy.wait('@heldReport').its('response.statusCode').should('eq', 200));
+  }
+  function releaseAllReports() {
+    // Also release pending requests if a scenario fails before the release step.
+    gates.forEach(gate => gate.release());
+  }
   function intercept() {
     // Catch every API request, including unexpected mutations, rather than forwarding to a server.
     cy.intercept({ url: '**/api/**' }, req => {
       const { pathname } = new URL(req.url);
       let reply;
+      let gate;
       if (req.method === 'GET') {
         if (pathname === '/api/classes') {
           reply = { statusCode: 200, body: Array.from(classes.values()) };
@@ -72,14 +93,23 @@ export function makeReportGuiSession() {
           reply = { statusCode: 200, body: Array.from(students.values()) };
         } else {
           const match = /^\/api\/classes\/([^/]+)\/report$/.exec(pathname);
-          if (match) reply = reports.get(decodeURIComponent(match[1]));
+          if (match) {
+            const id = decodeURIComponent(match[1]);
+            reply = reports.get(id);
+            gate = gates.get(id);
+          }
         }
       }
       if (!reply) throw new Error(`Unexpected report GUI API request: ${req.method} ${req.url}`);
-      req.reply({ ...reply, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' } });
+      const respond = () => req.reply({ ...reply, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' } });
+      if (gate) {
+        req.alias = 'heldReport';
+        return gate.pending.then(respond);
+      }
+      respond();
     });
   }
-  return { addReport, addUngradedClass, reportFor, intercept };
+  return { addReport, addUngradedClass, reportFor, holdReport, releaseReport, releaseAllReports, intercept };
 }
 export function expectRows(selector, expected) {
   const sort = rows => [...rows].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));

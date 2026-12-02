@@ -208,3 +208,69 @@ Rule: Viewing and filtering a class performance report
         When I filter the students by "Final grade below..."
         Then the grade threshold should be empty
         And the student list should show 5 of 5 students
+
+    Scenario Outline: Close the performance report and return focus to the class
+        Given I am viewing the performance report for class "ESS 2026.2" as a "table"
+        When I close the performance report using "<method>"
+        Then I do not see the performance report for class "ESS 2026.2"
+        And I should remain at the "Classes" page
+        And the Report button for class "ESS 2026.2" should have focus
+
+        Examples:
+            | method       |
+            | Close button |
+            | Escape       |
+
+    Scenario: Display a loading state before the report is available
+        Given the performance report for class "ESS 2026.2" is not immediately available
+        When I view the performance report for class "ESS 2026.2"
+        Then the report should show "Loading report..."
+        And no report summary should be displayed
+        When the requested performance report becomes available
+        Then I should see the performance report for class "ESS 2026.2"
+        And the loading message should no longer be displayed
+        And the report summary should show 5 enrolled students
+        And the student table should display the class average 6.0 as its first row
+
+Rule: Special cases of the report interface
+
+    Scenario: View a pie chart when every student has the same status
+        Given the class "ESS 2026.2" has the following students and academic statuses:
+            | student     | final grade | status   |
+            | João Silva  | 8.0         | Approved |
+            | Maria Costa | 9.0         | Approved |
+        And I am at the "Classes" page
+        And I am viewing the performance report for class "ESS 2026.2" as a "table"
+        When I request to view the performance report as a "pie chart"
+        Then I should see the performance report displayed as a "pie chart"
+        And the chart should represent the students by status as:
+            | status            | students | percentage |
+            | Approved          | 2        | 100%       |
+            | In Final Exam     | 0        | 0%         |
+            | Approved at Final | 0        | 0%         |
+            | Not Approved      | 0        | 0%         |
+
+    Scenario: Filter below the class average when every student equals it
+        Given the class "ESS 2026.2" has the following students and academic statuses:
+            | student     | final grade | status   |
+            | João Silva  | 8.0         | Approved |
+            | Maria Costa | 8.0         | Approved |
+        And I am at the "Classes" page
+        And I am viewing the performance report for class "ESS 2026.2" as a "table"
+        When I filter the students by "Below class average"
+        Then the student list should show 0 of 2 students
+        And no student rows should be displayed
+        And the student table should display the class average 8.0 as its first row
+        And the students section should show "No students below the class average"
+
+    Scenario: Do not display a pie chart for an incomplete status distribution
+        Given the class "ESS 2026.2" has the following students and academic statuses:
+            | student     | final grade | status   |
+            | João Silva  | 8.0         | Approved |
+            | Maria Costa | 8.0         | Approved |
+        And the report for class "ESS 2026.2" indicates 3 enrolled students
+        And I am at the "Classes" page
+        And I am viewing the performance report for class "ESS 2026.2" as a "table"
+        When I request to view the performance report as a "pie chart"
+        Then the status section should show "Status counts do not match the number of enrolled students. Pie chart is unavailable."
+        And no pie chart should be displayed

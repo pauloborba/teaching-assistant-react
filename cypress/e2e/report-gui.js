@@ -1,10 +1,14 @@
-import { Before, Given, When, Then } from '@badeball/cypress-cucumber-preprocessor';
+import { Before, After, Given, When, Then } from '@badeball/cypress-cucumber-preprocessor';
 import { makeReportGuiSession, parseClassName, reportButton, expectRows, MODAL, STATUS_TABLE, STUDENT_TABLE, STUDENT_ROWS, selectView, expectView, expectChart, GOAL_TABLE, FILTER, reportSection, THRESHOLD, selectFilter, enterThreshold } from '../support/report-gui';
 
 let session;
 Before({ tags: '@report-gui' }, () => {
   session = makeReportGuiSession();
   session.intercept();
+});
+After({ tags: '@report-gui' }, () => {
+  if (session) session.releaseAllReports();
+  session = undefined;
 });
 
 Given('the class {string} has the following students and academic statuses:', (name, table) => {
@@ -144,3 +148,40 @@ Then('the threshold validation message should not be displayed', () => {
   cy.get(`${MODAL} #report-threshold-error`).should('not.exist');
 });
 Then('the grade threshold field should not be displayed', () => cy.get(THRESHOLD).should('not.exist'));
+
+// Closing, focus restoration and controlled loading.
+Given('the performance report for class {string} is not immediately available', name => {
+  session.holdReport(name);
+});
+Given('the report for class {string} indicates {int} enrolled students', (name, count) => {
+  session.reportFor(name).totalEnrolled = count;
+});
+When('I close the performance report using {string}', method => {
+  if (method === 'Close button') {
+    cy.get(`${MODAL} .report-close-btn`).should('be.visible').click();
+  } else if (method === 'Escape') {
+    cy.press('Escape');
+  } else {
+    throw new Error(`Unknown close method: ${method}`);
+  }
+});
+When('the requested performance report becomes available', () => session.releaseReport());
+Then('I should remain at the {string} page', name => {
+  cy.get(`[data-testid="${name.toLowerCase()}-tab"]`).should('have.class', 'active');
+  if (name === 'Classes') cy.get('.classes-container').should('be.visible');
+});
+Then('the Report button for class {string} should have focus', name => {
+  cy.get(reportButton(name)).should('be.focused');
+});
+Then('the report should show {string}', message => {
+  cy.get(`${MODAL} .report-loading`).should('be.visible').and('have.text', message);
+});
+Then('no report summary should be displayed', () => cy.get(`${MODAL} .report-summary`).should('not.exist'));
+Then('the loading message should no longer be displayed', () => cy.get(`${MODAL} .report-loading`).should('not.exist'));
+Then('the status section should show {string}', message => {
+  reportSection('Students by Status').should('contain.text', message);
+});
+Then('no pie chart should be displayed', () => {
+  cy.get(`${MODAL} [data-testid="status-chart-pie"]`).should('not.exist');
+  cy.get(`${MODAL} [data-testid="report-view-pie"]`).should('have.attr', 'aria-pressed', 'true');
+});
