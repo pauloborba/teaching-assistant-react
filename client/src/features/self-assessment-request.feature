@@ -9,8 +9,8 @@
   "Project Management", "Design", "Tests" and "Refactoring".
 
   The request and the reminders only notify the students who have not completed
-  the self-assessment. They never restrict it: a student can submit it before the
-  request, and after its deadline.
+  the self-assessment. A student can submit it before the request; once it is
+  requested, the self-assessment is accepted only up to, and including, its deadline.
 
   Background:
     Given the class "ESS (2026/2)" has only the following students:

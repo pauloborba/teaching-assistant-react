@@ -42,12 +42,16 @@ This starts both parts at once:
 | Client | http://localhost:3004   | React interface, opens in a browser |
 | Server | http://localhost:3005   | REST API used by the client         |
 
-Open http://localhost:3004 and use the four tabs: **Students** (register, edit
+Open http://localhost:3004 and use the five tabs: **Students** (register, edit
 and remove students, filtering by class), **Classes** (create classes and enroll
 students), **Evaluations** (grade each learning goal with MANA, MPA or MA, and
-see below each student the self-assessment they submitted) and **My
-self-assessment** (a student submits the grades they give themselves, at any
-time).
+see below each student the self-assessment they submitted), **My
+self-assessment** (a student submits the grades they give themselves: at any
+time while the professor has not requested the self-assessment, and up to, and
+including, the deadline once it is requested) and **Self-assessment requests**
+(the professor requests the self-assessment of a class with a deadline, reminds
+by email the students who have not completed it, and follows who has, filtering
+the students by status).
 
 Above the table of grades, **Evaluations** shows the discrepancies of the class:
 the students with a goal whose self-assessment grade differs too much from the

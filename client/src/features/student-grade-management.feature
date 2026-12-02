@@ -6,9 +6,9 @@ Feature: Student self-assessment grades
 
   The self-assessment grades are kept apart from the grades the professor assigns
   in the "Evaluations" page, where they are shown, read only, in a "Self-assessment"
-  row below each student. A student can submit the self-assessment at any time,
-  whether or not the professor has requested it and whether or not the deadline of
-  the request has passed: the request only notifies the students.
+  row below each student. A student can submit the self-assessment whether or not
+  the professor has requested it; once requested, it is accepted only up to, and
+  including, the deadline of the request.
 
   A submission replaces the previous one: a goal left without grade has no grade
   after it. A submission must give a grade to at least one goal.
@@ -90,15 +90,15 @@ Feature: Student self-assessment grades
     And I see the self-assessment grade "MPA" for the goal "Design"
 
   @gui
-  Scenario: submit the self-assessment after the deadline of the request
+  Scenario: fail to submit the self-assessment after the deadline of the request
     Given the class "ESS (2026/2)" has a self-assessment request with deadline "20/10/2026"
     And the student "Bruno Tavares" has the self-assessment grade "MPA" for the goal "Requirements" in the class "ESS (2026/2)"
     And today is after the deadline "20/10/2026"
     And I am at the "My self-assessment" page of the class "ESS (2026/2)" as the student "Bruno Tavares"
     When I assign the self-assessment grade "MA" to the goal "Requirements"
     And I submit the self-assessment
-    Then I see the confirmation message "Self-assessment submitted"
-    And I see the self-assessment grade "MA" for the goal "Requirements"
+    Then I see the error message "The self-assessment deadline 20/10/2026 has passed"
+    And I see the self-assessment grade "MPA" for the goal "Requirements"
 
   @gui
   Scenario: fail to submit an empty self-assessment
