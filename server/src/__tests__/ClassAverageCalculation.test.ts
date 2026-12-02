@@ -39,6 +39,26 @@ describe('Class average calculation specification', () => {
     expect(classObj.getAverageCalculationSpecification().getModel()).toBe('concepts');
   });
 
+  test('tells whether the model can be changed before its averages and weights are known', () => {
+    const classObj = classWith(concepts(), 'MA');
+    expect(() => classObj.checkModelCanBeChanged('simple'))
+      .toThrow('The model cannot be changed in a class that already has grades');
+    expect(() => classObj.checkModelCanBeChanged('concepts')).not.toThrow();
+  });
+
+  test('a class read from a file with a concepts model saved without averages keeps its grades and has no rules', () => {
+    const student = ana();
+    const rebuilt = Class.fromJSON({
+      topic: 'Software Engineering', semester: 1, year: 2025,
+      averageCalculationSpecification: { gradeWeights: { MA: 10, MPA: 7, MANA: 0 }, goalWeights: { Design: 1 }, model: 'concepts' },
+      enrollments: [{ student: { cpf: student.getCPF() }, evaluations: [{ goal: 'Design', grade: 'MA' }] }]
+    }, [student]);
+    expect(rebuilt.getAverageCalculationSpecification().getModel()).toBeNull();
+    expect(rebuilt.hasGrades()).toBe(true);
+    rebuilt.setAverageCalculationSpecification(concepts());
+    expect(rebuilt.getAverageCalculationSpecification().getModel()).toBe('concepts');
+  });
+
   test('a class with grades cannot switch between concepts and a numeric model', () => {
     const classObj = classWith(concepts(), 'MA');
     expect(() => classObj.setAverageCalculationSpecification(simple()))

@@ -416,6 +416,20 @@ describe('Average calculation specification endpoint', () => {
     expect((await storedClass()).averageCalculationSpecification.model).toBeUndefined();
   });
 
+  test('reports a forbidden model change as such, even when no averages come with it', async () => {
+    await defineModel(conceptsModel).expect(200);
+    await recordGrade('MA');
+    const response = await defineModel({ model: 'simple' }).expect(400);
+    expect(response.body.error).toBe('The model cannot be changed in a class that already has grades');
+    expect((await storedClass()).averageCalculationSpecification.model).toBe('concepts');
+  });
+
+  test('rejects the concepts model without its averages', async () => {
+    const response = await defineModel({ model: 'concepts' }).expect(400);
+    expect(response.body.error).toBe('The passing average must be between 0 and 10');
+    expect((await storedClass()).averageCalculationSpecification.model).toBeUndefined();
+  });
+
   test('rejects switching between concepts and a numeric model once the class has grades, keeping the model', async () => {
     await defineModel(conceptsModel).expect(200);
     await recordGrade('MA');

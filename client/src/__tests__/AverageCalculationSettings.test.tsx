@@ -87,13 +87,17 @@ describe('AverageCalculationSettings', () => {
     });
   });
 
-  test('saves the concepts model with no averages', async () => {
+  test('saves the concepts model with both averages and no weights', async () => {
     const user = userEvent.setup();
     define.mockResolvedValue(softwareEngineering);
     render(<AverageCalculationSettings classObj={classWith({})} onSaved={jest.fn()} />);
     await user.selectOptions(screen.getByLabelText('Model:'), 'concepts');
+    await user.type(screen.getByLabelText('Passing average:'), '7');
+    await user.type(screen.getByLabelText('Minimum average for the final exam:'), '3');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(define).toHaveBeenCalledWith(softwareEngineering.id, { model: 'concepts' });
+    const request = define.mock.calls[0][1];
+    expect(request).toEqual({ model: 'concepts', minimumAverageToPass: 7, minimumAverageForFinalExam: 3 });
+    expect('goalWeights' in request).toBe(false);
   });
 
   test('sends an empty average as not informed, rather than 0', async () => {
