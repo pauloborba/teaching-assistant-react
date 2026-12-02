@@ -115,7 +115,10 @@ export class Class {
       throw new DomainError('Student is already enrolled in this class');
     }
 
-    const enrollment = new Enrollment(student);
+    const enrollment = new Enrollment(
+      student, [], null, null, false,
+      () => this.averageCalculationSpecification
+    );
     this.enrollments.push(enrollment);
     return enrollment;
   }
@@ -159,20 +162,20 @@ export class Class {
 
   // Create Class from JSON object
   static fromJSON(data: { topic: string; semester: number; year: number; averageCalculationSpecification: any, enrollments: any[] }, allStudents: Student[]): Class {
-    const enrollments = data.enrollments
+    const averageCalculationSpecification = AverageCalculationSpecification.fromJSON(data.averageCalculationSpecification);
+    const classObj = new Class(data.topic, data.semester, data.year, averageCalculationSpecification);
+
+    classObj.enrollments = data.enrollments
       ? data.enrollments.map((enrollmentData: any) => {
           const student = allStudents.find(s => s.getCPF() === enrollmentData.student.cpf);
           if (!student) {
             throw new DomainError(`Student with CPF ${enrollmentData.student.cpf} not found`);
           }
-          return Enrollment.fromJSON(enrollmentData, student);
+          return Enrollment.fromJSON(enrollmentData, student, () => classObj.averageCalculationSpecification);
         })
       : [];
     
-    // Rebuilds the average calculation specification
-    const averageCalculationSpecification = AverageCalculationSpecification.fromJSON(data.averageCalculationSpecification);
-
-    return new Class(data.topic, data.semester, data.year, averageCalculationSpecification, enrollments);
+    return classObj;
   }
 }
 

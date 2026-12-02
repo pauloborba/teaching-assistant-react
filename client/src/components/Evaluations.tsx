@@ -246,7 +246,7 @@ const Evaluations: React.FC<EvaluationsProps> = ({ onError }) => {
                         className={`evaluation-cell average-cell${averageStatus ? ` average-${averageStatus}` : ''}`}
                         data-testid="numeric-average"
                       >
-                        {enrollment.averageBeforeFinalExam ?? '-'}
+                        {enrollment.averageBeforeFinalExam?.toFixed(1) ?? '-'}
                       </td>
                       <td className="evaluation-cell">
                         {enrollment.relativePerformance
