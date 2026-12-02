@@ -11,3 +11,8 @@ coverage/
 
 # multer folder
 tmp_data/
+
+# imagens enviadas como resposta aos roteiros
+uploads/
+
+.DS_Store
