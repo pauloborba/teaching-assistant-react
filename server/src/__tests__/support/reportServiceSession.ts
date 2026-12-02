@@ -1,4 +1,3 @@
-import request from 'supertest';
 import express from 'express';
 import { Server } from 'http';
 import { AddressInfo } from 'net';
@@ -146,18 +145,4 @@ export class ReportServiceSession {
     return { server, url: `http://127.0.0.1:${address.port}` };
   }
 
-  async getReport(path: string) {
-    const beforeState = this.snapshot();
-    const startedAt = Date.now();
-    const response = await request(this.app).get(path).set('Accept', 'application/json')
-      .timeout({ response: 5000, deadline: 10000 });
-    return {
-      status: response.status,
-      contentType: response.headers['content-type'] as string | undefined,
-      body: response.body as unknown,
-      startedAt,
-      finishedAt: Date.now(),
-      beforeState
-    };
-  }
 }

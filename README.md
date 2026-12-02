@@ -84,30 +84,33 @@ npm run test:client   # client only: components and services (Jest + Testing Lib
 Coverage report for the server: `npm run test:coverage --prefix server`, then
 open `server/coverage/index.html`.
 
-The acceptance tests are separate. The report has three complementary suites:
+The acceptance tests are separate. The report has three complementary suites,
+implemented with Cypress and the Cucumber preprocessor:
 
-| Tag | Scope | Instructions |
-| --- | --- | --- |
-| `@report-gui` | Real browser, controlled HTTP fixtures | [GUI tests](client/REPORT_GUI_TESTING.md) |
-| `@report-service` | Real Express API and domain (Supertest) | [Service tests](server/REPORT_SERVICE_TESTING.md) |
-| `@report-e2e` | Real browser and HTTP API, isolated in memory | [End-to-end tests](client/REPORT_E2E_TESTING.md) |
+| Tag | Cases | Scope | Instructions |
+| --- | ---: | --- | --- |
+| `@report-gui` | 27 | Real browser, controlled HTTP fixtures | [GUI tests](client/REPORT_GUI_TESTING.md) |
+| `@report-service` | 16 | Real Express API and domain (`cy.request`) | [Service tests](server/REPORT_SERVICE_TESTING.md) |
+| `@report-e2e` | 4 | Real browser and HTTP API, isolated in memory | [End-to-end tests](client/REPORT_E2E_TESTING.md) |
 
-The report suites use the explicit `report` Cucumber profile so the team's
-existing default and correlation profiles remain separate. To run all 47 report
-cases, prepare the dedicated E2E build and start the normal development client
-in another terminal (the report suites do not need the development API):
+To run all 47 report cases from the repository root (Bash/Cygwin), compile the
+server and the dedicated E2E client build, and keep the development client
+running in a separate terminal for the GUI suite:
 
 ```bash
+npm run build --prefix server
 BUILD_PATH=build-report-e2e REACT_APP_API_URL=. npm run build --prefix client
-npm run client # terminal 1
-npm run test:cucumber --prefix client -- --profile report --tags "@report-gui or @report-service or @report-e2e" # terminal 2
+# In another terminal: npm run client
+npx cypress run --browser chrome --spec "cypress/e2e/report-*.feature"
 ```
 
+The report tests do not need the development API. Keep port 3006 free for the
+isolated E2E server. Service scenarios use ephemeral loopback ports. The
+executed report specifications and their JavaScript steps are in `cypress/e2e/`.
 The original `features/report.feature` is retained as a historical specification,
-not part of the implemented report acceptance suite. The current scenarios are
-in `client/src/features/`. The other features may modify data in the development
-server; use disposable academic data when running them. The default
-`npm run test:cucumber` remains the student-management suite.
+not part of the implemented acceptance suite. Other features may modify data
+in the development server; use disposable academic data when running them.
+The default `npm run test:cucumber` remains the student-management suite.
 
 `client/CUCUMBER_TESTING.md` and `server/JEST_TESTING.md` describe how to write
 new tests of each kind.

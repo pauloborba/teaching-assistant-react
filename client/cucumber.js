@@ -20,20 +20,6 @@ module.exports = {
     paths: ['src/features/*student-management.feature'],
     require: ['src/step-definitions/student-steps.ts', 'src/step-definitions/server-student-steps.ts']
   },
-  // Report suites are opt-in; the E2E suite requires a dedicated React build.
-  report: {
-    ...shared,
-    paths: [
-      'src/features/performance-report.feature',
-      'src/features/server-performance-report.feature',
-      'src/features/report-e2e.feature'
-    ],
-    require: [
-      'src/step-definitions/report-steps.ts',
-      'src/step-definitions/report-service-steps.ts',
-      'src/step-definitions/report-e2e-steps.ts'
-    ]
-  },
   // These scenarios start and stop their own API on port 3005.
   correlacao: {
     ...shared,

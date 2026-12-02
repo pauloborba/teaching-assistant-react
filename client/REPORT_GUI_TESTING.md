@@ -1,8 +1,9 @@
 # Class performance report GUI tests
 
-The `@report-gui` suite runs the scenarios in
-`src/features/performance-report.feature` through the actual React interface
-in Chrome/Chromium using Cucumber and Puppeteer.
+The `@report-gui` suite runs `cypress/e2e/report-gui.feature` through the real
+React interface using Cypress and the Cucumber preprocessor. Its JavaScript
+steps live beside the feature; reusable fixtures and UI assertions live in
+`cypress/support/report-gui.js`.
 
 ## Run the report suite
 
@@ -15,38 +16,28 @@ npm run client
 In a second terminal:
 
 ```bash
-npm run test:cucumber --prefix client -- --profile report --tags "@report-gui" --dry-run
-npm run test:cucumber --prefix client -- --profile report --tags "@report-gui"
+npx cypress run --browser chrome --spec "cypress/e2e/report-gui.feature"
 ```
 
 The suite specifies 20 scenarios/outlines, expanded to 27 independent cases.
-The dry run checks step binding but does not open a browser or prove that the
-scenarios pass. The normal run exercises the GUI. The project Cucumber config
-writes `client/reports/cucumber_report.html` and `cucumber_report.json`; failed
-report scenarios also attempt to attach a screenshot to the reports.
-
-By default the browser is headless. To watch the interactions:
+The normal run is headless. To watch the interactions:
 
 ```bash
-REPORT_HEADLESS=false npm run test:cucumber --prefix client -- --profile report --tags "@report-gui"
+npx cypress run --headed --browser chrome --spec "cypress/e2e/report-gui.feature"
 ```
 
-Set `CHROME_PATH` to an installed Chrome/Chromium executable if needed; without
-it, the existing Windows Chrome installation is used if found, or Puppeteer's
-managed browser otherwise. `REPORT_GUI_URL` defaults to `http://localhost:3004`;
-`REPORT_API_URL` defaults to `http://localhost:3005` and must match the API origin
-configured in the running client. Do not change the team's Cucumber or npm
-configuration merely to run the report suite.
+Cypress prints results in the terminal and normally saves screenshots of failed
+headless scenarios under `cypress/screenshots/` (ignored by Git).
 
 ## Isolation and scope
 
 The backend is not needed for these particular GUI tests. Each scenario gets
-its own browser, Cucumber World state and in-memory HTTP fixtures. The browser
+fresh scenario state and in-memory HTTP fixtures, with Cypress test isolation. The browser
 receives simulated replies for `GET /api/classes`, `GET /api/students` and the
 selected `GET /api/classes/:id/report`. Unexpected application API requests are
 rejected and fail the scenario. No data is created, changed or deleted on the
 real server by this suite, including when a step fails. The After hook releases
-any held responses and closes the browser. Other Cucumber suites are unchanged
+any held responses. Other acceptance suites are unchanged
 and may still require a running server and a disposable test environment.
 
 - `Given` establishes the simulated report and the GUI preconditions.

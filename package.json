@@ -16,7 +16,11 @@
     "test:cucumber": "npm run test:cucumber --prefix client",
     "test:correlation": "cypress run --spec \"cypress/e2e/correlation.feature\"",
     "test:correlation:gui": "cypress run --spec \"cypress/e2e/correlation-gui.feature,cypress/e2e/correlations.feature\"",
-    "test:correlation-api": "cypress run --spec cypress/e2e/correlation-api.feature"
+    "test:correlation-api": "cypress run --spec cypress/e2e/correlation-api.feature",
+    "test:report": "cypress run --browser chrome --spec \"cypress/e2e/report-*.feature\"",
+    "test:report:gui": "cypress run --browser chrome --spec \"cypress/e2e/report-gui.feature\"",
+    "test:report:service": "cypress run --browser chrome --spec \"cypress/e2e/report-service.feature\"",
+    "test:report:e2e": "cypress run --browser chrome --spec \"cypress/e2e/report-e2e.feature\""
   },
   "devDependencies": {
     "@badeball/cypress-cucumber-preprocessor": "^28.0.1",
