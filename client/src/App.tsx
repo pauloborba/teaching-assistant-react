@@ -8,10 +8,9 @@ import StudentForm from './components/StudentForm';
 import Evaluations from './components/Evaluations';
 import Classes from './components/Classes';
 import RoteirosPainel from './components/RoteirosPainel';
-import AlocacaoMonitores from './components/AlocacaoMonitores';
 import './App.css';
 
-type TabType = 'students' | 'evaluations' | 'classes' | 'roteiros' | 'alocacao';
+type TabType = 'students' | 'evaluations' | 'classes' | 'roteiros';
 
 const App: React.FC = () => {
   const [students, setStudents] = useState<Student[]>([]);
@@ -153,13 +152,6 @@ const App: React.FC = () => {
           >
             Roteiros
           </button>
-          <button
-            className={`tab-button ${activeTab === 'alocacao' ? 'active' : ''}`}
-            onClick={() => setActiveTab('alocacao')}
-            data-testid="alocacao-tab"
-          >
-            Alocação de Monitores
-          </button>
         </div>
 
         {/* Tab Content */}
@@ -232,13 +224,6 @@ const App: React.FC = () => {
 
           {activeTab === 'roteiros' && (
             <RoteirosPainel turmas={classes} onError={handleError} />
-          )}
-
-          {activeTab === 'alocacao' && (
-            <AlocacaoMonitores
-              classes={classes}
-              onError={handleError}
-            />
           )}
         </div>
       </main>

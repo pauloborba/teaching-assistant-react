@@ -160,11 +160,18 @@ async function aguardarAtualizacao(): Promise<void> {
 }
 
 async function abrirAbaAlocacao(): Promise<void> {
-  await page.waitForSelector('[data-testid="alocacao-tab"]', { timeout: 10000 });
-  const tab = await page.$('[data-testid="alocacao-tab"]');
-  expect(tab).toBeTruthy();
-  const ativa = await page.evaluate((el) => el?.classList.contains('active'), tab);
-  if (!ativa) await tab!.click();
+  await page.waitForSelector('[data-testid="roteiros-tab"]', { timeout: 10000 });
+  const tabRoteiros = await page.$('[data-testid="roteiros-tab"]');
+  expect(tabRoteiros).toBeTruthy();
+  const roteirosAtiva = await page.evaluate((el) => el?.classList.contains('active'), tabRoteiros);
+  if (!roteirosAtiva) await tabRoteiros!.click();
+
+  await page.waitForSelector('[data-testid="roteiros-subaba-alocacao"]', { timeout: 10000 });
+  const subAbaAlocacao = await page.$('[data-testid="roteiros-subaba-alocacao"]');
+  expect(subAbaAlocacao).toBeTruthy();
+  const subAbaAtiva = await page.evaluate((el) => el?.classList.contains('active'), subAbaAlocacao);
+  if (!subAbaAtiva) await subAbaAlocacao!.click();
+
   await page.waitForSelector('[data-testid="alocacao-section"]', { timeout: 10000 });
 }
 
