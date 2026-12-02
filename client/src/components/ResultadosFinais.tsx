@@ -333,7 +333,7 @@ const ResultadosFinais: React.FC = () => {
                           </span>
                         ) : '—'}
                       </td>
-                      <td>{formatarMedia(aluno.mediaFinal)}</td>
+                      <td data-cy="aluno-media-final">{formatarMedia(aluno.mediaFinal)}</td>
                       <td data-cy="aluno-resultado">
                         {aluno.resultado ?? (
                           <span className="rf-pendente">Notas pendentes: {aluno.metasPendentes.join(', ')}</span>

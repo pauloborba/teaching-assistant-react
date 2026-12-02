@@ -132,4 +132,140 @@ describe('API de resultados finais', () => {
     expect(resposta.status).toBe(400);
     expect(resposta.body.error).toBe('A nota da prova final deve estar entre 0 e 10');
   });
+
+  describe('rejeições', () => {
+    // Ana Lima: (4 + 4 + 7 + 7 + 7 + 7) / 6 = 6,0, em prova final
+    const matricularAlunaEmFinal = () =>
+      matricular('Ana Lima', '44444444444', 'ana.lima@cin.ufpe.br', 'MPA', { Requirements: 'MANA', Tests: 'MANA' });
+
+    const situacao = async (nome: string) => {
+      const resposta = await request(app).get(url('/resultados'));
+      return resposta.body.alunos.find((a: any) => a.nome === nome);
+    };
+
+    it('rejeita turma inexistente', async () => {
+      const resposta = await request(app).get('/api/classes/Turma-Inexistente-2026-2/resultados');
+
+      expect(resposta.status).toBe(400);
+      expect(resposta.body.error).toBe('Turma não encontrada');
+    });
+
+    it('rejeita liberação com a lista de alunos vazia, sem enviar nada', async () => {
+      matricular('Maria Silva', '11111111111', 'maria@cin.ufpe.br', 'MA');
+
+      const resposta = await request(app).post(url('/resultados/envio')).send({ alunos: [] });
+
+      expect(resposta.status).toBe(400);
+      expect(resposta.body.error).toBe('Selecione ao menos um aluno');
+      expect(enviados).toHaveLength(0);
+    });
+
+    it('rejeita lista de alunos que não é uma lista de CPFs', async () => {
+      matricular('Maria Silva', '11111111111', 'maria@cin.ufpe.br', 'MA');
+
+      const resposta = await request(app).post(url('/resultados/envio')).send({ alunos: '11111111111' });
+
+      expect(resposta.status).toBe(400);
+      expect(resposta.body.error).toBe('Lista de alunos inválida');
+      expect(enviados).toHaveLength(0);
+    });
+
+    it('rejeita a liberação inteira quando um dos alunos escolhidos não está matriculado', async () => {
+      matricular('Maria Silva', '11111111111', 'maria@cin.ufpe.br', 'MA');
+
+      const resposta = await request(app).post(url('/resultados/envio')).send({ alunos: ['11111111111', '99999999999'] });
+
+      expect(resposta.status).toBe(400);
+      expect(resposta.body.error).toBe('Aluno não matriculado na turma');
+      expect(enviados).toHaveLength(0);
+      expect((await situacao('Maria Silva')).statusEnvio).toBe('Não enviado');
+    });
+
+    it('rejeita a pré-visualização de aluno com notas pendentes', async () => {
+      matricular('João Souza', '22222222222', 'joao@cin.ufpe.br', 'MA', { Tests: null });
+
+      const resposta = await request(app).get(url('/resultados/22222222222/previa'));
+
+      expect(resposta.status).toBe(400);
+      expect(resposta.body.error).toBe('João Souza ainda tem notas pendentes');
+    });
+
+    it('rejeita o envio de e-mail editado para resultado já enviado e não envia o texto editado', async () => {
+      matricular('Pedro Silva', '33333333333', 'pedro@cin.ufpe.br', 'MA');
+      await request(app).post(url('/resultados/envio')).send({ alunos: ['33333333333'] });
+
+      const resposta = await request(app).post(url('/resultados/envio')).send({
+        alunos: ['33333333333'], conteudos: { '33333333333': 'Correção: desconsidere o e-mail anterior.' }
+      });
+
+      expect(resposta.status).toBe(409);
+      expect(enviados).toHaveLength(1);
+      expect(enviados[0].conteudo).not.toContain('Correção');
+    });
+
+    it('ignora conteúdo editado só com espaços e envia o texto padrão', async () => {
+      matricular('Pedro Silva', '33333333333', 'pedro@cin.ufpe.br', 'MA');
+
+      const resposta = await request(app).post(url('/resultados/envio')).send({
+        alunos: ['33333333333'], conteudos: { '33333333333': '   \n  ' }
+      });
+
+      expect(resposta.status).toBe(200);
+      expect(enviados).toHaveLength(1);
+      expect(enviados[0].conteudo).toContain('é: Aprovado.');
+    });
+
+    it('rejeita nota da prova final para aluno que não está em prova final', async () => {
+      matricular('Maria Silva', '11111111111', 'maria@cin.ufpe.br', 'MA');
+
+      const resposta = await request(app).put(url('/enrollments/11111111111/prova-final')).send({ nota: 8 });
+
+      expect(resposta.status).toBe(400);
+      expect(resposta.body.error).toBe('O aluno não está em prova final');
+      expect(await situacao('Maria Silva')).toMatchObject({ notaProvaFinal: null, resultado: 'Aprovado' });
+    });
+
+    it('rejeita nota da prova final para aluno com notas pendentes', async () => {
+      matricular('João Souza', '22222222222', 'joao@cin.ufpe.br', 'MA', { Tests: null });
+
+      const resposta = await request(app).put(url('/enrollments/22222222222/prova-final')).send({ nota: 5 });
+
+      expect(resposta.status).toBe(400);
+      expect(resposta.body.error).toBe('O aluno não está em prova final');
+    });
+
+    it('rejeita nota da prova final de aluno não matriculado', async () => {
+      const resposta = await request(app).put(url('/enrollments/99999999999/prova-final')).send({ nota: 5 });
+
+      expect(resposta.status).toBe(400);
+      expect(resposta.body.error).toBe('Aluno não matriculado na turma');
+    });
+
+    it.each([
+      ['acima de 10', 10.1],
+      ['abaixo de 0', -0.1],
+      ['em texto', '7'],
+      ['ausente', undefined]
+    ])('rejeita nota da prova final %s, sem alterar o resultado', async (_caso, nota) => {
+      matricularAlunaEmFinal();
+
+      const resposta = await request(app).put(url('/enrollments/44444444444/prova-final')).send({ nota });
+
+      expect(resposta.status).toBe(400);
+      expect(resposta.body.error).toBe('A nota da prova final deve estar entre 0 e 10');
+      expect(await situacao('Ana Lima')).toMatchObject({ notaProvaFinal: null, resultado: 'Final' });
+    });
+
+    it.each([
+      [0, 3, 'Reprovado na final'],
+      [10, 8, 'Aprovado na final']
+    ])('aceita a nota %s, no limite do intervalo', async (nota, mediaFinal, resultado) => {
+      matricularAlunaEmFinal();
+
+      const resposta = await request(app).put(url('/enrollments/44444444444/prova-final')).send({ nota });
+
+      expect(resposta.status).toBe(200);
+      expect(resposta.body.aluno).toMatchObject({ notaProvaFinal: nota, mediaFinal, resultado });
+    });
+  });
 });
