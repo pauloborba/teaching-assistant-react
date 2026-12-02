@@ -19,6 +19,11 @@
       "name": "Joana Refatoração",
       "cpf": "55555555555",
       "email": "jr@gmail.com"
+    },
+    {
+      "name": "José Francisco Cruz Neto",
+      "cpf": "71553083407",
+      "email": "jfcn3@cin.ufpe.br"
     }
   ],
   "classes": [
@@ -73,6 +78,7 @@
             }
           ],
           "selfAssessments": [],
+          "lastSelfAssessmentReminder": null,
           "averageBeforeFinalExam": null,
           "averageAfterFinalExam": null,
           "failedByAbsence": false
@@ -106,6 +112,7 @@
             }
           ],
           "selfAssessments": [],
+          "lastSelfAssessmentReminder": null,
           "averageBeforeFinalExam": null,
           "averageAfterFinalExam": null,
           "failedByAbsence": false
@@ -127,6 +134,7 @@
             }
           ],
           "selfAssessments": [],
+          "lastSelfAssessmentReminder": null,
           "averageBeforeFinalExam": null,
           "averageAfterFinalExam": null,
           "failedByAbsence": false
@@ -189,6 +197,7 @@
               "grade": "MPA"
             }
           ],
+          "lastSelfAssessmentReminder": null,
           "averageBeforeFinalExam": null,
           "averageAfterFinalExam": null,
           "failedByAbsence": false
@@ -222,6 +231,85 @@
             }
           ],
           "selfAssessments": [],
+          "lastSelfAssessmentReminder": null,
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
+        }
+      ]
+    },
+    {
+      "topic": "CIN0004 - FAL - 2026.2",
+      "semester": 2,
+      "year": 2026,
+      "averageCalculationSpecification": {
+        "gradeWeights": {
+          "MA": 10,
+          "MPA": 7,
+          "MANA": 0
+        },
+        "goalWeights": {
+          "Requirements": 1,
+          "Configuration Management": 1,
+          "Project Management": 1,
+          "Design": 1,
+          "Tests": 1,
+          "Refactoring": 1
+        }
+      },
+      "selfAssessmentRequest": {
+        "deadline": "2065-12-12",
+        "sentDate": "2026-12-02"
+      },
+      "discrepancyThreshold": 1,
+      "enrollments": [
+        {
+          "studentCPF": "71553083407",
+          "evaluations": [
+            {
+              "goal": "Requirements",
+              "grade": "MA"
+            },
+            {
+              "goal": "Configuration Management",
+              "grade": "MPA"
+            },
+            {
+              "goal": "Project Management",
+              "grade": "MANA"
+            },
+            {
+              "goal": "Design",
+              "grade": "MA"
+            },
+            {
+              "goal": "Tests",
+              "grade": "MPA"
+            },
+            {
+              "goal": "Refactoring",
+              "grade": "MANA"
+            }
+          ],
+          "selfAssessments": [
+            {
+              "goal": "Requirements",
+              "grade": "MANA"
+            },
+            {
+              "goal": "Configuration Management",
+              "grade": "MPA"
+            },
+            {
+              "goal": "Tests",
+              "grade": "MA"
+            },
+            {
+              "goal": "Refactoring",
+              "grade": "MANA"
+            }
+          ],
+          "lastSelfAssessmentReminder": "2026-12-02",
           "averageBeforeFinalExam": null,
           "averageAfterFinalExam": null,
           "failedByAbsence": false

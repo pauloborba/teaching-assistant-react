@@ -49,6 +49,10 @@ Given('today is before the deadline {string}', async function (deadline: string)
   await fixToday(isoDateShiftedBy(deadline, -1));
 });
 
+Given('today is the deadline {string}', async function (deadline: string) {
+  await fixToday(isoDate(deadline));
+});
+
 Given('today is after the deadline {string}', async function (deadline: string) {
   await fixToday(isoDateShiftedBy(deadline, 1));
 });

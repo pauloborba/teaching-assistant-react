@@ -82,10 +82,10 @@
     When I send a reminder to the students with pending self-assessment
     Then I see the error message "The self-assessment deadline 20/10/2026 has passed"
     And I see the self-assessment status:
-      | student         | status    | last reminder |
-      | Ian Monteiro    | Completed |               |
-      | Henrique Xavier | Pending   | 15/10/2026    |
-      | Matheus Menezes | Pending   |               |
+      | student         | status       | last reminder |
+      | Ian Monteiro    | Completed    |               |
+      | Henrique Xavier | Not submitted | 15/10/2026    |
+      | Matheus Menezes | Not submitted |               |
 
   @gui
   Scenario: no reminder when all the students have completed the self-assessment

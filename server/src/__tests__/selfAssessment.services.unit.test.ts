@@ -52,9 +52,9 @@ describe('Services (unit, with stubs)', () => {
     expect(requestsStub.remind).toHaveBeenCalledWith(classStub, '2026-10-15');
   });
 
-  test('selfAssessmentStatus asks the requests service for the status of the class', () => {
+  test('selfAssessmentStatus asks the requests service for the status of the class, as of today', () => {
     expect(services.selfAssessmentStatus('ESS-2026-2')).toBe(report);
-    expect(requestsStub.status).toHaveBeenCalledWith(classStub);
+    expect(requestsStub.status).toHaveBeenCalledWith(classStub, '2026-10-15');
   });
 
   test('cancelSelfAssessmentRequest asks the class', () => {

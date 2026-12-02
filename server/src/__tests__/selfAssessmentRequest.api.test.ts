@@ -129,6 +129,14 @@ describe('GET self-assessment-status', () => {
       ]
     });
   });
+
+  test('after the deadline, the students who have not completed it are "Not submitted"', async () => {
+    await request(app).post(REQUEST_PATH).send({ deadline: '2026-10-20' }).expect(201);
+    clock.set('2026-10-20');
+    expect((await request(app).get(STATUS_PATH).expect(200)).body.students.map((s: any) => s.status)).toEqual(['Completed', 'Pending']);
+    clock.set('2026-10-21');
+    expect((await request(app).get(STATUS_PATH).expect(200)).body.students.map((s: any) => s.status)).toEqual(['Completed', 'Not submitted']);
+  });
 });
 
 test('every endpoint reports an unknown class as not found', async () => {
