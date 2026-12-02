@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Class } from '../types/Class';
 import { EVALUATION_GOALS } from '../types/Evaluation';
-import { SelfAssessmentStatusReport } from '../types/SelfAssessmentStatus';
+import { SelfAssessmentStatusName, SelfAssessmentStatusReport } from '../types/SelfAssessmentStatus';
 import { formatDate, parseDate } from '../types/Dates';
 import { classService } from '../services/ClassService';
 import { selfAssessmentRequestService } from '../services/SelfAssessmentRequestService';
@@ -11,6 +11,9 @@ interface Message {
   text: string;
 }
 
+/** The statuses the students can be filtered by; '' shows every student. */
+const STATUS_FILTERS: SelfAssessmentStatusName[] = ['Completed', 'Pending'];
+
 const students = (count: number) => `${count} ${count === 1 ? 'student' : 'students'}`;
 
 /**
@@ -19,6 +22,7 @@ const students = (count: number) => `${count} ${count === 1 ? 'student' : 'stude
  * have not completed it; both are sent by email only to those students. The
  * page shows the deadline and, for each student, whether the self-assessment
  * is completed, how many goals have a grade and when the last reminder was sent.
+ * The students can be filtered by status; the summary always counts the whole class.
  */
 const SelfAssessmentRequests: React.FC = () => {
   const [classes, setClasses] = useState<Class[]>([]);
@@ -27,6 +31,7 @@ const SelfAssessmentRequests: React.FC = () => {
   const [deadline, setDeadline] = useState('');
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<SelfAssessmentStatusName | ''>('');
 
   useEffect(() => {
     classService.getAllClasses()
@@ -48,6 +53,7 @@ const SelfAssessmentRequests: React.FC = () => {
     setReport(null);
     setMessage(null);
     setDeadline('');
+    setStatusFilter('');
     if (id) {
       loadStatus(id);
     }
@@ -85,6 +91,7 @@ const SelfAssessmentRequests: React.FC = () => {
   });
 
   const completed = report?.students.filter(s => s.status === 'Completed').length ?? 0;
+  const shownStudents = report?.students.filter(s => !statusFilter || s.status === statusFilter) ?? [];
 
   return (
     <div className="self-assessment-requests-section">
@@ -152,6 +159,22 @@ const SelfAssessmentRequests: React.FC = () => {
             <span data-testid="student-count">{report.students.length}</span> students with the self-assessment completed
           </p>
 
+          <div className="self-assessment-status-filter">
+            <label htmlFor="selfAssessmentStatusFilter">Status:</label>
+            <select
+              id="selfAssessmentStatusFilter"
+              data-testid="self-assessment-status-filter"
+              value={statusFilter}
+              onChange={e => setStatusFilter(e.target.value as SelfAssessmentStatusName | '')}
+              className="class-select"
+            >
+              <option value="">All</option>
+              {STATUS_FILTERS.map(name => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
+          </div>
+
           <div className="table-container">
             <table className="evaluation-table" data-testid="self-assessment-status">
               <thead>
@@ -163,7 +186,7 @@ const SelfAssessmentRequests: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {report.students.map(({ student, status, goalsGraded, lastReminder }) => (
+                {shownStudents.map(({ student, status, goalsGraded, lastReminder }) => (
                   <tr key={student.cpf} data-testid={`self-assessment-status-row-${student.cpf}`}>
                     <td data-testid="student">{student.name}</td>
                     <td data-testid="status">{status}</td>

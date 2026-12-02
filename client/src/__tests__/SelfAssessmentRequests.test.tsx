@@ -73,6 +73,29 @@ describe('SelfAssessmentRequests', () => {
     expect(screen.getByTestId('student-count')).toHaveTextContent('2');
   });
 
+  test('filters the students by status, while the summary still counts the whole class', async () => {
+    const user = await openClass();
+    const filter = screen.getByTestId('self-assessment-status-filter');
+    await user.selectOptions(filter, 'Pending');
+    expect(rows()).toEqual([['Bruno Melo', 'Pending', '2 of 6', '15/10/2026']]);
+    await user.selectOptions(filter, 'Completed');
+    expect(rows()).toEqual([['Ana Lima', 'Completed', '6 of 6', '']]);
+    expect(screen.getByTestId('completed-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('student-count')).toHaveTextContent('2');
+    await user.selectOptions(filter, '');
+    expect(rows()).toHaveLength(2);
+  });
+
+  test('selecting another class shows all its students again', async () => {
+    const user = await openClass();
+    await user.selectOptions(screen.getByTestId('self-assessment-status-filter'), 'Pending');
+    await user.selectOptions(screen.getByTestId('self-assessment-requests-class-select'), '');
+    await user.selectOptions(screen.getByTestId('self-assessment-requests-class-select'), CLASS_ID);
+    await screen.findByTestId('self-assessment-status');
+    expect(screen.getByTestId('self-assessment-status-filter')).toHaveValue('');
+    expect(rows()).toHaveLength(2);
+  });
+
   test('tells when the self-assessment of the class was not requested, and offers no reminder', async () => {
     getStatus.mockResolvedValue(status({ request: null }));
     await openClass();

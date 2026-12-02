@@ -17,7 +17,9 @@ const formatDate = (isoDate: string) => isoDate.split('-').reverse().join('/');
 /**
  * The "My self-assessment" page: a student of a class registers, updates and
  * removes the grade they assign to themselves for each goal, and submits the
- * whole self-assessment at once, at any time. The professor sees it in the
+ * whole self-assessment at once: at any time while the professor has not
+ * requested it, and up to, and including, the deadline once requested; the
+ * server rejects it after the deadline. The professor sees it in the
  * Evaluations page. There is no login, so the student is chosen among the
  * enrolled ones.
  */
