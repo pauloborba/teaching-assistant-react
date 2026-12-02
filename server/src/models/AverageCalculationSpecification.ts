@@ -88,6 +88,9 @@ export class AverageCalculationSpecification {
         if (!isAverageCalculationModel(this.model))
             throw new DomainError('Unknown average calculation model');
 
+        if (this.minimumAverageToPass === null)
+            throw new DomainError('The passing average is required');
+
         if (!isNumericGrade(this.minimumAverageToPass))
             throw new DomainError('The passing average must be between 0 and 10');
 

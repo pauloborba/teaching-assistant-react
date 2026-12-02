@@ -426,7 +426,7 @@ describe('Average calculation specification endpoint', () => {
 
   test('rejects the concepts model without its averages', async () => {
     const response = await defineModel({ model: 'concepts' }).expect(400);
-    expect(response.body.error).toBe('The passing average must be between 0 and 10');
+    expect(response.body.error).toBe('The passing average is required');
     expect((await storedClass()).averageCalculationSpecification.model).toBeUndefined();
   });
 
