@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Class } from '../types/Class';
 import { EVALUATION_GOALS } from '../types/Evaluation';
-import { SelfAssessmentStatusName, SelfAssessmentStatusReport } from '../types/SelfAssessmentStatus';
+import { NOT_SUBMITTED, SelfAssessmentStatusName, SelfAssessmentStatusReport } from '../types/SelfAssessmentStatus';
 import { formatDate, parseDate } from '../types/Dates';
 import { classService } from '../services/ClassService';
 import { selfAssessmentRequestService } from '../services/SelfAssessmentRequestService';
@@ -12,7 +12,7 @@ interface Message {
 }
 
 /** The statuses the students can be filtered by; '' shows every student. */
-const STATUS_FILTERS: SelfAssessmentStatusName[] = ['Completed', 'Pending'];
+const STATUS_FILTERS: SelfAssessmentStatusName[] = ['Completed', 'Pending', NOT_SUBMITTED];
 
 const students = (count: number) => `${count} ${count === 1 ? 'student' : 'students'}`;
 

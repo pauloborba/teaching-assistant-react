@@ -57,7 +57,7 @@ describe('request (scenarios)', () => {
     expect(outcome.notifiedStudents).toBe(3);
     expect(outcome.request.toJSON()).toEqual({ deadline: DEADLINE, sentDate: BEFORE_DEADLINE });
     expect(ess.getSelfAssessmentRequest()).toBe(outcome.request);
-    expect(requests.status(ess).students.map(s => [s.student.getName(), s.status, s.lastReminder])).toEqual([
+    expect(requests.status(ess, BEFORE_DEADLINE).students.map(s => [s.student.getName(), s.status, s.lastReminder])).toEqual([
       ['Ian Monteiro', 'Pending', null],
       ['Henrique Xavier', 'Pending', null],
       ['Matheus Menezes', 'Pending', null]
@@ -74,7 +74,7 @@ describe('request (scenarios)', () => {
       ['matheus@cin.ufpe.br', 'Self-assessment request']
     ]);
     expect(mailer.sent().every(e => e.body.includes('20/10/2026'))).toBe(true);
-    expect(requests.status(ess).students.map(s => s.status)).toEqual(['Completed', 'Pending', 'Pending']);
+    expect(requests.status(ess, BEFORE_DEADLINE).students.map(s => s.status)).toEqual(['Completed', 'Pending', 'Pending']);
   });
 
   test('the request sends no email when every student has completed the self-assessment', () => {
@@ -189,7 +189,7 @@ describe('status', () => {
     henrique.submitSelfAssessment([new Evaluation('Requirements', 'MA'), new Evaluation('Tests', 'MPA')]);
     requests.request(ess, DEADLINE, '2026-10-08');
     requests.remind(ess, BEFORE_DEADLINE);
-    const report = requests.status(ess);
+    const report = requests.status(ess, BEFORE_DEADLINE);
     expect(report.request?.toJSON()).toEqual({ deadline: DEADLINE, sentDate: '2026-10-08' });
     expect(report.students.map(({ student, ...rest }) => ({ name: student.getName(), ...rest }))).toEqual([
       { name: 'Ian Monteiro', status: 'Completed', goalsGraded: 6, lastReminder: null },
@@ -200,8 +200,24 @@ describe('status', () => {
 
   test('does not depend on the request: a class without one still has the status of its students', () => {
     completeAll(ian);
-    const report = requests.status(ess);
+    const report = requests.status(ess, BEFORE_DEADLINE);
     expect(report.request).toBeNull();
     expect(report.students.map(s => s.status)).toEqual(['Completed', 'Pending', 'Pending']);
+  });
+
+  test('after the deadline, a student who has not completed it is "Not submitted" and one who has stays Completed', () => {
+    completeAll(ian);
+    henrique.submitSelfAssessment([new Evaluation('Requirements', 'MA')]);
+    requests.request(ess, DEADLINE, '2026-10-08');
+    expect(requests.status(ess, AFTER_DEADLINE).students.map(s => [s.status, s.goalsGraded])).toEqual([
+      ['Completed', 6], ['Not submitted', 1], ['Not submitted', 0]
+    ]);
+  });
+
+  test('on the deadline itself it is still Pending, and without a request it is never "Not submitted"', () => {
+    requests.request(ess, DEADLINE, '2026-10-08');
+    expect(requests.status(ess, DEADLINE).students.map(s => s.status)).toEqual(['Pending', 'Pending', 'Pending']);
+    ess.cancelSelfAssessmentRequest();
+    expect(requests.status(ess, AFTER_DEADLINE).students.map(s => s.status)).toEqual(['Pending', 'Pending', 'Pending']);
   });
 });

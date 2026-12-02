@@ -86,6 +86,19 @@ describe('SelfAssessmentRequests', () => {
     expect(rows()).toHaveLength(2);
   });
 
+  test('lists the students "Not submitted" and filters by that status', async () => {
+    getStatus.mockResolvedValue(status({
+      students: [
+        { student: ana, status: 'Completed', goalsGraded: 6, lastReminder: null },
+        { student: bruno, status: 'Not submitted', goalsGraded: 2, lastReminder: '2026-10-15' }
+      ]
+    }));
+    const user = await openClass();
+    expect(rows().map(row => row[1])).toEqual(['Completed', 'Not submitted']);
+    await user.selectOptions(screen.getByTestId('self-assessment-status-filter'), 'Not submitted');
+    expect(rows()).toEqual([['Bruno Melo', 'Not submitted', '2 of 6', '15/10/2026']]);
+  });
+
   test('selecting another class shows all its students again', async () => {
     const user = await openClass();
     await user.selectOptions(screen.getByTestId('self-assessment-status-filter'), 'Pending');

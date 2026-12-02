@@ -51,9 +51,9 @@ export class Services {
     return this.selfAssessmentRequests.remind(this.findClass(classId), this.clock.today());
   }
 
-  /** The self-assessment request of a class and the status of each student. Changes nothing. */
+  /** The self-assessment request of a class and the status of each student, as of today. Changes nothing. */
   selfAssessmentStatus(classId: string): SelfAssessmentStatusReport {
-    return this.selfAssessmentRequests.status(this.findClass(classId));
+    return this.selfAssessmentRequests.status(this.findClass(classId), this.clock.today());
   }
 
   /** Withdraws the self-assessment request of a class, if it has one. */

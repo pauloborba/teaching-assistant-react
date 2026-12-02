@@ -1,12 +1,15 @@
 import { Student } from './Student';
 import { SelfAssessmentRequest } from './Class';
 
-export type SelfAssessmentStatusName = 'Completed' | 'Pending';
+/** Not submitted: the deadline has passed and the self-assessment is still incomplete. */
+export const NOT_SUBMITTED = 'Not submitted';
+
+export type SelfAssessmentStatusName = 'Completed' | 'Pending' | typeof NOT_SUBMITTED;
 
 /** Where a student of the class stands in the self-assessment. */
 export interface StudentSelfAssessmentStatus {
   student: Student;
-  /** Completed when every goal of the class has a self-assessment grade */
+  /** Completed when every goal has a grade; otherwise Pending, or "Not submitted" once the deadline has passed */
   status: SelfAssessmentStatusName;
   /** How many goals of the class have a self-assessment grade */
   goalsGraded: number;

@@ -5,7 +5,10 @@ import { DomainError } from '../models/DomainError';
 import { Mailer } from './Mailer';
 import { reminderEmail, requestEmail } from './SelfAssessmentEmails';
 
-export type SelfAssessmentStatus = 'Completed' | 'Pending';
+/** Not submitted: the deadline has passed and the self-assessment is still incomplete. */
+export const NOT_SUBMITTED = 'Not submitted';
+
+export type SelfAssessmentStatus = 'Completed' | 'Pending' | typeof NOT_SUBMITTED;
 
 /** Where a student of the class stands in the self-assessment. */
 export interface StudentSelfAssessmentStatus {
@@ -94,13 +97,19 @@ export class SelfAssessmentRequests {
     return { remindedStudents: pending.length };
   }
 
-  /** The request of the class and the self-assessment status of each student, in enrollment order. Changes nothing. */
-  status(classObj: Class): SelfAssessmentStatusReport {
+  /**
+   * The request of the class and the self-assessment status of each student, in enrollment order.
+   * A student who has not completed it is Pending while the self-assessment can still be
+   * submitted, and "Not submitted" once the request's deadline has passed. Changes nothing.
+   */
+  status(classObj: Class, today: string): SelfAssessmentStatusReport {
+    const request = classObj.getSelfAssessmentRequest();
+    const deadlinePassedForAll = request !== null && !request.isOpenOn(today);
     return {
-      request: classObj.getSelfAssessmentRequest(),
+      request,
       students: classObj.getEnrollments().map(enrollment => ({
         student: enrollment.getStudent(),
-        status: enrollment.hasCompletedSelfAssessment() ? 'Completed' : 'Pending',
+        status: enrollment.hasCompletedSelfAssessment() ? 'Completed' : deadlinePassedForAll ? NOT_SUBMITTED : 'Pending',
         goalsGraded: enrollment.gradedSelfAssessmentGoals(),
         lastReminder: enrollment.getLastSelfAssessmentReminder()
       }))
