@@ -69,14 +69,16 @@ export class AverageCalculationSpecification {
         // precomputes the sum of the goal weights (the denominator)
         this.goalWeightsSum = Array.from(initialGoalWeights).reduce((acc, v) => acc + v[1], 0);
 
-        if (this.goalWeightsSum === 0)
-            throw new DomainError("The sum of the goal weights cannot be zero.");
-
+        // copies the given rules
         this.model = rules?.model ?? null;
         this.minimumAverageToPass = rules?.minimumAverageToPass ?? null;
         this.minimumAverageForFinalExam = rules?.minimumAverageForFinalExam ?? null;
 
+        // the rules come first, so that the weighted model reports the sum it requires
         this.validateRules();
+
+        if (this.goalWeightsSum === 0)
+            throw new DomainError("The sum of the goal weights cannot be zero.");
     }
 
     private validateRules(): void {

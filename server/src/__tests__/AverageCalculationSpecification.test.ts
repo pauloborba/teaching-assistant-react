@@ -81,6 +81,10 @@ describe('AverageCalculationSpecification rules', () => {
     expect(() => weighted(weightsOf([1, 3, 3, 4, 1, 5]))).toThrow('The sum of the goal weights must be 10');
   });
 
+  test('rejects weights that sum to 0 in the weighted model with the sum it requires', () => {
+    expect(() => weighted(weightsOf([0, 0, 0, 0, 0, 0]))).toThrow('The sum of the goal weights must be 10');
+  });
+
   test('requires a non-negative weight for every goal in the weighted model', () => {
     expect(() => weighted({ Requirements: 10 })).toThrow('A non-negative weight is required for every goal');
     expect(() => weighted(weightsOf([-1, 1, 1, 1, 1, 7]))).toThrow('A non-negative weight is required for every goal');
