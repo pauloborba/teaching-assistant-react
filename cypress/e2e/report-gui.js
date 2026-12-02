@@ -1,5 +1,5 @@
 import { Before, Given, When, Then } from '@badeball/cypress-cucumber-preprocessor';
-import { makeReportGuiSession, parseClassName, reportButton, expectRows, MODAL, STATUS_TABLE, STUDENT_TABLE, STUDENT_ROWS } from '../support/report-gui';
+import { makeReportGuiSession, parseClassName, reportButton, expectRows, MODAL, STATUS_TABLE, STUDENT_TABLE, STUDENT_ROWS, selectView, expectView, expectChart, GOAL_TABLE, FILTER, reportSection } from '../support/report-gui';
 
 let session;
 Before({ tags: '@report-gui' }, () => {
@@ -42,3 +42,80 @@ Then('I do not see the performance report for class {string}', name => {
   cy.get(MODAL).should('not.exist');
   cy.get('body').should('not.contain.text', `Report of ${topic} (${year}.${semester})`);
 });
+
+Given('the class {string} has the following performance metrics by goal:', (name, table) => {
+  session.reportFor(name).evaluationPerformance = table.hashes().map(row => ({
+    goal: row.goal, averageGrade: Number(row.average),
+    gradeDistribution: { MANA: Number(row.MANA), MPA: Number(row.MPA), MA: Number(row.MA) },
+    evaluatedStudents: Number(row['evaluated students'])
+  }));
+});
+Given('the class {string} has no performance metrics by goal available', name => {
+  session.reportFor(name).evaluationPerformance = [];
+});
+Given('I am viewing the performance report for class {string} as a {string}', (name, view) => {
+  cy.get(reportButton(name)).should('be.visible').click();
+  selectView(view);
+  expectView(view);
+});
+When('I request to view the performance report as a {string}', view => selectView(view));
+Then('I should see the performance report displayed as a {string}', view => expectView(view));
+Then('the chart should represent the students by status as:', table => expectChart(table.hashes()));
+Then('the report summary should show {int} enrolled students', count => {
+  cy.get(`${MODAL} .report-summary`).should('be.visible').and('have.text', `Enrolled Students: ${count}`);
+});
+Then('the class average should not be displayed in the report summary', () => {
+  cy.get(`${MODAL} .report-summary`).should('not.contain.text', 'Class Average');
+});
+Then('the student table should display the class average {float} as its first row', average => {
+  cy.get(STUDENT_TABLE).should('be.visible');
+  cy.get(`${STUDENT_TABLE} tbody tr`).should($rows => {
+    const rows = Array.from($rows, row => Array.from(row.querySelectorAll('td'), td => td.textContent.trim()));
+    expect(rows[0]).to.deep.equal(['Class Average', average.toFixed(1), '']);
+    expect(rows.filter(row => row[0] === 'Class Average')).to.have.length(1);
+  });
+});
+Then('the class average row should be visually highlighted', () => {
+  cy.get(STUDENT_TABLE).should($table => {
+    const table = $table[0];
+    const average = table.querySelector('tbody tr:first-child td');
+    const student = table.querySelector('[data-testid="report-student-row"] td');
+    expect(average).not.to.be.null;
+    expect(student).not.to.be.null;
+    const win = table.ownerDocument.defaultView;
+    const averageStyle = win.getComputedStyle(average);
+    expect(averageStyle.backgroundColor).not.to.equal(win.getComputedStyle(student).backgroundColor);
+    expect(Number(averageStyle.fontWeight)).to.be.at.least(600);
+  });
+});
+Then('the report should show its generation date and time as {string}', date => {
+  cy.window().then(win => {
+    cy.get(`${MODAL} .report-footer`).should('be.visible')
+      .and('have.text', `Generated at ${new win.Date(date).toLocaleString()}`);
+  });
+});
+Then('the student filter should be {string}', label => {
+  cy.get(FILTER).should($select => {
+    expect($select[0].selectedOptions[0].textContent.trim()).to.equal(label);
+  });
+});
+Then('the student list should show {int} of {int} students', (shown, total) => {
+  cy.get(`${MODAL} .report-filter-count`).should('have.text', `Showing ${shown} of ${total}`);
+  cy.get(STUDENT_TABLE).should($table => {
+    expect($table[0].querySelectorAll('[data-testid="report-student-row"]')).to.have.length(shown);
+  });
+});
+Then('the report should display the performance by goal:', table => {
+  cy.get(GOAL_TABLE).should('be.visible');
+  cy.get(`${GOAL_TABLE} th`).should($cells => {
+    expect(Array.from($cells, cell => cell.textContent.trim())).to.deep.equal(
+      ['Goal', 'Average', 'Grade Distribution', 'Evaluated Students', 'MANA', 'MPA', 'MA']);
+  });
+  expectRows(`${GOAL_TABLE} tbody tr`, table.hashes().map(row =>
+    [row.goal, row.average, row.MANA, row.MPA, row.MA, row['evaluated students']]));
+});
+Then('the performance by goal section should show {string}', message => {
+  reportSection('Performance by Goal').should('contain.text', message);
+});
+Then('no performance by goal table should be displayed', () => cy.get(GOAL_TABLE).should('not.exist'));
+Then('the status table should not be displayed', () => cy.get(STATUS_TABLE).should('not.exist'));

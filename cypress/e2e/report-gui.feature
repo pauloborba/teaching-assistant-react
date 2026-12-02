@@ -33,3 +33,93 @@ Scenario: Attempt to view report for a class with no graded students
     When I view the performance report for class "ESS 2026.1"
     Then I should see the error message "Relatório de desempenho indisponível para turmas sem notas registradas"
     And I do not see the performance report for class "ESS 2026.1"
+
+Scenario: Change the visualization chart format for the class performance report
+    Given the class "ESS 2026.2" has the following students and academic statuses:
+        | student     | final grade | status        |
+        | Ana Souza   | 3.0         | Not Approved  |
+        | João Silva  | 8.5         | Approved      |
+        | Maria Costa | 7.0         | Approved      |
+        | Pedro Alves | 5.0         | In Final Exam |
+    And I am at the "Classes" page
+    And I am viewing the performance report for class "ESS 2026.2" as a "bar chart"
+    When I request to view the performance report as a "pie chart"
+    Then I should see the performance report displayed as a "pie chart"
+    And the chart should represent the students by status as:
+        | status            | students | percentage |
+        | Approved          | 2        | 50%        |
+        | In Final Exam     | 1        | 25%        |
+        | Approved at Final | 0        | 0%         |
+        | Not Approved      | 1        | 25%        |
+
+Rule: Viewing and filtering a class performance report
+
+    Background:
+        Given the class "ESS 2026.2" has the following students and academic statuses:
+            | student     | final grade | status            |
+            | Ana Souza   | 3.0         | Not Approved      |
+            | João Silva  | 8.0         | Approved          |
+            | Maria Costa | 8.0         | Approved          |
+            | Pedro Alves | 5.0         | In Final Exam     |
+            | Bruno Melo  | 6.0         | Approved at Final |
+        And I am at the "Classes" page
+
+    Scenario: View the class summary and default status table
+        When I view the performance report for class "ESS 2026.2"
+        Then I should see the performance report for class "ESS 2026.2"
+        And the report summary should show 5 enrolled students
+        And the student table should display the class average 6.0 as its first row
+        And the class average should not be displayed in the report summary
+        And the class average row should be visually highlighted
+        And I should see the performance report displayed as a "table"
+        And the report should display the students by status:
+            | status            | students | percentage |
+            | Approved          | 2        | 40%        |
+            | In Final Exam     | 1        | 20%        |
+            | Approved at Final | 1        | 20%        |
+            | Not Approved      | 1        | 20%        |
+        And the report should show its generation date and time as "2026-11-20T14:30:00.000Z"
+        And the student filter should be "All students"
+        And the student list should show 5 of 5 students
+
+    Scenario: View performance metrics for each learning goal
+        Given the class "ESS 2026.2" has the following performance metrics by goal:
+            | goal         | average | MANA | MPA | MA | evaluated students |
+            | Requirements | 6.5     | 1    | 1   | 2  | 4                  |
+            | Design       | 8.0     | 0    | 2   | 3  | 5                  |
+        When I view the performance report for class "ESS 2026.2"
+        Then the report should display the performance by goal:
+            | goal         | average | MANA | MPA | MA | evaluated students |
+            | Requirements | 6.5     | 1    | 1   | 2  | 4                  |
+            | Design       | 8.0     | 0    | 2   | 3  | 5                  |
+
+    Scenario: View a report without performance metrics by goal
+        Given the class "ESS 2026.2" has no performance metrics by goal available
+        When I view the performance report for class "ESS 2026.2"
+        Then I should see the performance report for class "ESS 2026.2"
+        And the performance by goal section should show "No evaluations recorded for this class"
+        And no performance by goal table should be displayed
+        And the student list should show 5 of 5 students
+
+    Scenario: Switch from the default table to a bar chart
+        Given I am viewing the performance report for class "ESS 2026.2" as a "table"
+        When I request to view the performance report as a "bar chart"
+        Then I should see the performance report displayed as a "bar chart"
+        And the chart should represent the students by status as:
+            | status            | students | percentage |
+            | Approved          | 2        | 40%        |
+            | In Final Exam     | 1        | 20%        |
+            | Approved at Final | 1        | 20%        |
+            | Not Approved      | 1        | 20%        |
+        And the status table should not be displayed
+
+    Scenario: Return from a pie chart to the status table
+        Given I am viewing the performance report for class "ESS 2026.2" as a "pie chart"
+        When I request to view the performance report as a "table"
+        Then I should see the performance report displayed as a "table"
+        And the report should display the students by status:
+            | status            | students | percentage |
+            | Approved          | 2        | 40%        |
+            | In Final Exam     | 1        | 20%        |
+            | Approved at Final | 1        | 20%        |
+            | Not Approved      | 1        | 20%        |

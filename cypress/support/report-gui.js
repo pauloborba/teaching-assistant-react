@@ -53,6 +53,11 @@ export function makeReportGuiSession() {
     ]);
     reports.set(id, { statusCode: 400, body: { error: NO_GRADES } });
   }
+  function reportFor(name) {
+    const reply = reports.get(parseClassName(name).id);
+    if (!reply || reply.statusCode !== 200) throw new Error(`No successful report fixture for ${name}`);
+    return reply.body;
+  }
   function intercept() {
     // Catch every API request, including unexpected mutations, rather than forwarding to a server.
     cy.intercept({ url: '**/api/**' }, req => {
@@ -74,12 +79,122 @@ export function makeReportGuiSession() {
       req.reply({ ...reply, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' } });
     });
   }
-  return { addReport, addUngradedClass, intercept };
+  return { addReport, addUngradedClass, reportFor, intercept };
 }
 export function expectRows(selector, expected) {
   const sort = rows => [...rows].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   cy.get(selector).should($rows => {
     const actual = Array.from($rows, row => Array.from(row.querySelectorAll('td'), cell => cell.textContent.trim()));
     expect(sort(actual)).to.deep.equal(sort(expected));
+  });
+}
+
+export const GOAL_TABLE = `${MODAL} [aria-label="Performance by goal table"] table`;
+export const FILTER = `${MODAL} #report-filter-select`;
+const viewOfLabel = label => {
+  const view = label.toLowerCase().replace(' chart', '');
+  if (!['table', 'bar', 'pie'].includes(view)) throw new Error(`Unknown report view: ${label}`);
+  return view;
+};
+const viewButton = view => `${MODAL} [data-testid="report-view-${view}"]`;
+const chartSelector = view => `${MODAL} [data-testid="status-chart-${view}"]`;
+const viewSelector = view => view === 'table' ? STATUS_TABLE : chartSelector(view);
+export function selectView(label) {
+  const view = viewOfLabel(label);
+  cy.get(viewButton(view)).should('be.visible').click();
+  cy.get(viewButton(view)).should('have.attr', 'aria-pressed', 'true');
+}
+export function expectView(label) {
+  const view = viewOfLabel(label);
+  cy.get(viewButton(view)).should('have.attr', 'aria-pressed', 'true');
+  cy.get(viewSelector(view)).should('be.visible');
+  for (const other of ['table', 'bar', 'pie'].filter(item => item !== view)) {
+    cy.get(viewSelector(other)).should('not.exist');
+    cy.get(viewButton(other)).should('have.attr', 'aria-pressed', 'false');
+  }
+}
+export function reportSection(title) {
+  return cy.contains(`${MODAL} .report-section h4`, title).closest('.report-section');
+}
+const statusOfLabel = label => {
+  const status = Object.keys(LABELS).find(key => LABELS[key] === label);
+  if (!status) throw new Error(`Unknown academic status: ${label}`);
+  return status;
+};
+// Preserve the original test's numerical tolerance (Jest toBeCloseTo(..., 4)).
+const close = (actual, expected) => expect(Math.abs(actual - expected)).to.be.lessThan(0.00005);
+export function expectChart(rows) {
+  const total = rows.reduce((sum, row) => sum + Number(row.students), 0);
+  expect(total).to.be.greaterThan(0);
+  cy.get(`${chartSelector('bar')}, ${chartSelector('pie')}`).should('be.visible').and($charts => {
+    expect($charts).to.have.length(1);
+    const chart = $charts[0];
+    const isBar = chart.getAttribute('data-testid') === 'status-chart-bar';
+    const segments = Array.from(chart.querySelectorAll('[data-testid^="chart-segment-"]'));
+    const drawn = isBar ? rows : rows.filter(row => Number(row.students) > 0);
+    const segmentId = row => `chart-segment-${statusOfLabel(row.status)}`;
+    expect(segments.map(el => el.getAttribute('data-testid')).sort()).to.deep.equal(drawn.map(segmentId).sort());
+
+    const ticks = Array.from(chart.querySelectorAll('line'), line => ({
+      y: Number(line.getAttribute('y1')),
+      label: line.parentElement.querySelector('text')?.textContent.trim()
+    }));
+    const baseline = Math.max(...ticks.map(tick => tick.y));
+    const plotHeight = baseline - Math.min(...ticks.map(tick => tick.y));
+    if (isBar) {
+      expect(ticks.map(tick => tick.label).sort()).to.deep.equal(['0%', '25%', '50%', '75%', '100%'].sort());
+      expect(plotHeight).to.be.greaterThan(0);
+      ticks.forEach(tick => close((baseline - tick.y) / plotHeight, parseFloat(tick.label) / 100));
+    }
+    const arcs = new Map();
+    for (const row of drawn) {
+      const segment = segments.find(el => el.getAttribute('data-testid') === segmentId(row));
+      const attr = key => segment.getAttribute(key);
+      expect(attr('data-count')).to.equal(row.students);
+      expect(attr('data-percentage')).to.equal(row.percentage);
+      const share = Number(row.students) / total;
+      const tag = segment.tagName.toLowerCase();
+      if (isBar) {
+        expect(tag).to.equal('rect');
+        const [valueText, statusText] = segment.parentElement.querySelectorAll('text');
+        const spans = Array.from(statusText.querySelectorAll('tspan'));
+        expect(valueText.textContent.trim()).to.equal(`${row.students} (${row.percentage})`);
+        expect(spans.length ? spans.map(span => span.textContent.trim()).join(' ') : statusText.textContent.trim()).to.equal(row.status);
+        close(Number(attr('height')) / plotHeight, share);
+        close(Number(attr('y')) + Number(attr('height')), baseline);
+      } else if (tag === 'circle') {
+        expect(share).to.equal(1);
+        expect(Number(attr('r'))).to.be.greaterThan(0);
+      } else {
+        expect(tag).to.equal('path');
+        const number = '([-+\\d.eE]+)';
+        const match = new RegExp(`^M ${number} ${number} L ${number} ${number} A ${number} ${number} 0 ([01]) 1 ${number} ${number} Z$`).exec(attr('d') || '');
+        expect(match).not.to.be.null;
+        const [cx, cy, sx, sy, rx, ry, flag, ex, ey] = match.slice(1).map(Number);
+        const sweep = (Math.atan2(ey - cy, ex - cx) - Math.atan2(sy - cy, sx - cx) + 2 * Math.PI) % (2 * Math.PI);
+        close(sweep / (2 * Math.PI), share);
+        expect(flag).to.equal(share > 0.5 ? 1 : 0);
+        expect(rx).to.be.greaterThan(0);
+        close(ry, rx);
+        close(Math.hypot(sx - cx, sy - cy), rx);
+        close(Math.hypot(ex - cx, ey - cy), rx);
+        arcs.set(segmentId(row), { cx, cy, sx, sy, ex, ey, radius: rx });
+      }
+    }
+    if (!isBar) {
+      if (arcs.size) {
+        const ordered = segments.map(el => arcs.get(el.getAttribute('data-testid')));
+        ordered.forEach((arc, index) => {
+          const next = ordered[(index + 1) % ordered.length];
+          close(arc.cx, next.cx);
+          close(arc.cy, next.cy);
+          close(arc.radius, next.radius);
+          close(arc.ex, next.sx);
+          close(arc.ey, next.sy);
+        });
+      }
+      const legend = Array.from(chart.closest('.report-chart').querySelectorAll('.report-chart-legend li'), item => item.textContent.trim());
+      expect(legend.sort()).to.deep.equal(rows.map(row => `${row.status}: ${row.students} (${row.percentage})`).sort());
+    }
   });
 }
