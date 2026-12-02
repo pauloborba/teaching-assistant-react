@@ -51,7 +51,11 @@ time while the professor has not requested the self-assessment, and up to, and
 including, the deadline once it is requested) and **Self-assessment requests**
 (the professor requests the self-assessment of a class with a deadline, reminds
 by email the students who have not completed it, and follows who has, filtering
-the students by status).
+the students by status). A student is **Completed** with a grade for each of the
+six goals; otherwise **Pending** while the self-assessment can still be
+submitted, and **Not submitted** once the deadline of the request has passed
+(the deadline day itself is still Pending; a class without a request has no
+deadline, so its students are never Not submitted).
 
 Above the table of grades, **Evaluations** shows the discrepancies of the class:
 the students with a goal whose self-assessment grade differs too much from the
