@@ -111,3 +111,58 @@ describe('Class grade recording', () => {
     expect(classWith(simple(), 8).hasGrades()).toBe(true);
   });
 });
+
+describe('Class enrollment averages', () => {
+  const recordGrades = (classObj: Class, grades: number[]) => {
+    const enrollment = classObj.getEnrollments()[0];
+    EVALUATION_GOALS.forEach((goal, index) => enrollment.addOrUpdateEvaluation(goal, grades[index]));
+    return enrollment;
+  };
+
+  test('new enrollments use the current class specification on every read', () => {
+    const classObj = classWith(simple());
+    const enrollment = recordGrades(classObj, [10, 9, 8, 6, 6, 2]);
+    expect(enrollment.getAverageBeforeFinalExam()).toBe(6.9);
+    expect(classObj.toJSON().enrollments[0].averageBeforeFinalExam).toBe(6.9);
+
+    classObj.setAverageCalculationSpecification(weighted());
+    expect(enrollment.getAverageBeforeFinalExam()).toBe(4.9);
+    enrollment.addOrUpdateEvaluation('Refactoring', 10);
+    expect(enrollment.getAverageBeforeFinalExam()).toBe(8.9);
+    enrollment.removeEvaluation('Tests');
+    expect(enrollment.getAverageBeforeFinalExam()).toBeNull();
+  });
+
+  test('rebuilt enrollments consult the rebuilt class when its specification changes', () => {
+    const student = ana();
+    const grades = [10, 9, 8, 6, 6, 2];
+    const rebuilt = Class.fromJSON({
+      topic: 'Software Engineering', semester: 1, year: 2025,
+      averageCalculationSpecification: simple().toJSON(),
+      enrollments: [{
+        student: { cpf: student.getCPF() },
+        evaluations: EVALUATION_GOALS.map((goal, index) => ({ goal, grade: grades[index] })),
+        averageBeforeFinalExam: 10
+      }]
+    }, [student]);
+
+    expect(rebuilt.toJSON().enrollments[0].averageBeforeFinalExam).toBe(6.9);
+    rebuilt.setAverageCalculationSpecification(weighted());
+    expect(rebuilt.getEnrollments()[0].getAverageBeforeFinalExam()).toBe(4.9);
+  });
+
+  test('returns zero for complete zero grades and null when a grade is removed', () => {
+    const classObj = classWith(simple());
+    const enrollment = recordGrades(classObj, [0, 0, 0, 0, 0, 0]);
+    expect(enrollment.getAverageBeforeFinalExam()).toBe(0);
+    enrollment.removeEvaluation('Requirements');
+    expect(enrollment.getAverageBeforeFinalExam()).toBeNull();
+  });
+
+  test('uses the concepts model for the enrollment average', () => {
+    const classObj = classWith(concepts());
+    const enrollment = classObj.getEnrollments()[0];
+    EVALUATION_GOALS.forEach(goal => enrollment.addOrUpdateEvaluation(goal, 'MA'));
+    expect(enrollment.getAverageBeforeFinalExam()).toBe(10);
+  });
+});

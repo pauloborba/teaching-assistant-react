@@ -1,5 +1,6 @@
 import { Student } from './Student';
 import { Evaluation, EvaluationGrade } from './Evaluation';
+import type { AverageCalculationSpecification } from './AverageCalculationSpecification';
 
 /**
  * A student's participation in a class: the grades of the learning goals,
@@ -15,7 +16,14 @@ export class Enrollment {
   private averageAfterFinalExam: number | null;
   private failedByAbsence: boolean;
 
-  constructor(student: Student, evaluations: Evaluation[] = [], averageBeforeFinalExam: number | null = null, averageAfterFinalExam: number | null = null, failedByAbsence: boolean = false) {
+  constructor(
+    student: Student,
+    evaluations: Evaluation[] = [],
+    averageBeforeFinalExam: number | null = null,
+    averageAfterFinalExam: number | null = null,
+    failedByAbsence: boolean = false,
+    private readonly getSpecification?: () => AverageCalculationSpecification
+  ) {
     this.student = student;
     this.evaluations = evaluations;
     this.averageBeforeFinalExam = averageBeforeFinalExam;
@@ -33,10 +41,10 @@ export class Enrollment {
     return [...this.evaluations]; // Return copy to prevent external modification
   }
 
-  // Returns null while grades are incomplete; otherwise, an integer from 0 to 10.
+  // Uses the current class specification to calculate the rounded average.
   calculateAverageBeforeFinalExam(): number | null {
-    // Temporary return until the average calculation is implemented.
-    return null;
+    const specification = this.getSpecification?.();
+    return specification?.calculateRoundedAverage(this.getEvaluations()) ?? null;
   }
 
   // Computes the student's average after the final exam
@@ -117,7 +125,7 @@ export class Enrollment {
     averageBeforeFinalExam?: number;
     averageAfterFinalExam?: number;
     failedByAbsence?: boolean;
-  }, student: Student): Enrollment {
+  }, student: Student, getSpecification?: () => AverageCalculationSpecification): Enrollment {
     const evaluations = data.evaluations
       ? data.evaluations.map((evalData: any) => Evaluation.fromJSON(evalData))
       : [];
@@ -126,6 +134,6 @@ export class Enrollment {
     const averageAfterFinalExam = data.averageAfterFinalExam ?? null;
     const failedByAbsence = data.failedByAbsence ?? false;
     
-    return new Enrollment(student, evaluations, averageBeforeFinalExam, averageAfterFinalExam, failedByAbsence);
+    return new Enrollment(student, evaluations, averageBeforeFinalExam, averageAfterFinalExam, failedByAbsence, getSpecification);
   }
 }

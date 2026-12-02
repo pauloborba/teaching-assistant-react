@@ -145,6 +145,41 @@ describe('Enrollment', () => {
     expect(enrollment.getEvaluations()).toHaveLength(1);
   });
 
+  test('calculates using the current specification and current grades on each read', () => {
+    let specification = AverageCalculationSpecification.forModel('simple', {
+      minimumAverageToPass: 7, minimumAverageForFinalExam: 3
+    });
+    const grades = [10, 9, 8, 6, 6, 2];
+    const evaluations = EVALUATION_GOALS.map((goal, index) => new Evaluation(goal, grades[index]));
+    const linked = new Enrollment(ana(), evaluations, null, null, false, () => specification);
+
+    expect(linked.getAverageBeforeFinalExam()).toBe(6.9);
+    linked.addOrUpdateEvaluation('Refactoring', 10);
+    expect(linked.toJSON().averageBeforeFinalExam).toBe(8.2);
+
+    specification = AverageCalculationSpecification.forModel('weighted', {
+      minimumAverageToPass: 7, minimumAverageForFinalExam: 3,
+      goalWeights: Object.fromEntries(EVALUATION_GOALS.map((goal, index) => [goal, index === 5 ? 5 : 1]))
+    });
+    expect(linked.getAverageBeforeFinalExam()).toBe(8.9);
+    linked.removeEvaluation('Tests');
+    expect(linked.getAverageBeforeFinalExam()).toBeNull();
+  });
+
+  test('fromJSON forwards the specification provider to the rebuilt enrollment', () => {
+    const specification = AverageCalculationSpecification.forModel('simple', {
+      minimumAverageToPass: 7, minimumAverageForFinalExam: 3
+    });
+    const grades = [10, 9, 8, 6, 6, 2];
+    const rebuilt = Enrollment.fromJSON({
+      student: {},
+      evaluations: EVALUATION_GOALS.map((goal, index) => ({ goal, grade: grades[index] })),
+      averageBeforeFinalExam: 10
+    }, ana(), () => specification);
+
+    expect(rebuilt.toJSON().averageBeforeFinalExam).toBe(6.9);
+  });
+
   test('JSON uses the calculated average and preserves the final average and absence status', () => {
     enrollment.setAverageBeforeFinalExam(7.5);
     const calculation = jest.spyOn(enrollment, 'calculateAverageBeforeFinalExam').mockReturnValue(6);
