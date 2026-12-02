@@ -135,11 +135,12 @@ async function ensureClass(topic: string): Promise<void> {
 async function defineModel(topic: string, model: string, passing?: string, finalExam?: string, weights?: string[]) {
   const value = MODELS[model];
   assert.ok(value, `Unknown model: ${model}`);
-  const body: any = { model: value };
-  if (value !== 'concepts') {
-    body.minimumAverageToPass = Number(passing ?? 7);
-    body.minimumAverageForFinalExam = Number(finalExam ?? 3);
-  }
+  // every model has both averages; 7 and 3 when the scenario does not tell them
+  const body: any = {
+    model: value,
+    minimumAverageToPass: Number(passing ?? 7),
+    minimumAverageForFinalExam: Number(finalExam ?? 3)
+  };
   if (value === 'weighted') {
     body.goalWeights = {};
     EVALUATION_GOALS.forEach((goal, index) => { body.goalWeights[goal] = Number(weights ? weights[index] : 1); });
@@ -393,11 +394,13 @@ Then('o sistema armazena o modelo numérico, a nota de corte {string}, a média 
     assert.deepEqual(EVALUATION_GOALS.map(goal => specification.goalWeights[goal]), [w1, w2, w3, w4, w5, w6].map(Number));
   });
 
-Then('o sistema armazena o modelo qualitativo para a turma {string}', async (topic: string) => {
-  const specification = (await storedClass(topic)).averageCalculationSpecification;
-  assert.equal(specification.model, 'concepts');
-  assert.equal(specification.minimumAverageToPass, null);
-});
+Then('o sistema armazena o modelo qualitativo, a nota de corte {string} e a média mínima para a prova final {string} para a turma {string}',
+  async (passing: string, finalExam: string, topic: string) => {
+    const specification = (await storedClass(topic)).averageCalculationSpecification;
+    assert.equal(specification.model, 'concepts');
+    assert.equal(specification.minimumAverageToPass, Number(passing));
+    assert.equal(specification.minimumAverageForFinalExam, Number(finalExam));
+  });
 
 Then('o sistema mantém o modelo {string} para a turma {string}', async (model: string, topic: string) => {
   assert.equal((await storedClass(topic)).averageCalculationSpecification.model, MODELS[model]);
@@ -406,11 +409,6 @@ Then('o sistema mantém o modelo {string} para a turma {string}', async (model: 
 Then('o sistema recusa o armazenamento', async () => {
   assert.deepEqual((await storedClass(currentTopic)).averageCalculationSpecification, specificationBeforeSaving);
   assert.equal(await page.$('[data-testid="average-calculation-settings"] [role="status"]'), null);
-});
-
-Then('oculta o campo de média de corte numérica', async () => {
-  assert.equal(await page.$('#passingAverage'), null);
-  assert.equal(await page.$('#finalExamAverage'), null);
 });
 
 Then('retorna uma mensagem de confirmação da configuração', async () => {
