@@ -129,6 +129,11 @@ export class ReportServiceSession {
       next();
     });
     this.app.use(express.static(buildDirectory));
+    return this.startApiServer();
+  }
+
+  /** Start the real API on a free loopback port, without a React build. */
+  async startApiServer(): Promise<{ server: Server; url: string }> {
     const server = await new Promise<Server>((resolve, reject) => {
       const listening = this.app.listen(0, '127.0.0.1');
       listening.once('error', reject);
