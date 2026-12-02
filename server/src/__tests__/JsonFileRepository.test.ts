@@ -31,7 +31,6 @@ describe('JsonFileRepository', () => {
     const se = classes.addClass(new Class('Software Engineering', 1, 2025, DEFAULT_AVERAGE_CALCULATION_SPECIFICATION));
     const enrollment = se.addEnrollment(ana);
     enrollment.addOrUpdateEvaluation('Design', 'MA');
-    enrollment.setAverageBeforeFinalExam(8.5);
     enrollment.setFailedByAbsence(true);
     return { students, classes, enrollment };
   };

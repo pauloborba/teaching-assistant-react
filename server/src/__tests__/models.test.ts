@@ -151,7 +151,7 @@ describe('Enrollment', () => {
     });
     const grades = [10, 9, 8, 6, 6, 2];
     const evaluations = EVALUATION_GOALS.map((goal, index) => new Evaluation(goal, grades[index]));
-    const linked = new Enrollment(ana(), evaluations, null, null, false, () => specification);
+    const linked = new Enrollment(ana(), evaluations, null, false, () => specification);
 
     expect(linked.getAverageBeforeFinalExam()).toBe(6.9);
     linked.addOrUpdateEvaluation('Refactoring', 10);
@@ -181,7 +181,6 @@ describe('Enrollment', () => {
   });
 
   test('JSON uses the calculated average and preserves the final average and absence status', () => {
-    enrollment.setAverageBeforeFinalExam(7.5);
     const calculation = jest.spyOn(enrollment, 'calculateAverageBeforeFinalExam').mockReturnValue(6);
     enrollment.setAverageAfterFinalExam(8);
     enrollment.setFailedByAbsence(true);
@@ -196,7 +195,6 @@ describe('Enrollment', () => {
   });
 
   test.each([null, 0, 9])('queries the calculation on each read, including result %s', average => {
-    enrollment.setAverageBeforeFinalExam(7.5);
     const calculation = jest.spyOn(enrollment, 'calculateAverageBeforeFinalExam')
       .mockReturnValueOnce(average)
       .mockReturnValueOnce(null);

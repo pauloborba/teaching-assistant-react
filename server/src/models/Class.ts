@@ -122,7 +122,7 @@ export class Class {
     }
 
     const enrollment = new Enrollment(
-      student, [], null, null, false,
+      student, [], null, false,
       () => this.averageCalculationSpecification
     );
     this.enrollments.push(enrollment);

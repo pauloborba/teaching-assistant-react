@@ -22,10 +22,11 @@ import { AverageCalculationSpecification } from '../models/AverageCalculationSpe
  *     }]
  *
  * Files written before these fields were renamed to English are also read:
- * especificacaoDoCalculoDaMedia, mediaPreFinal, mediaPosFinal and
+ * especificacaoDoCalculoDaMedia, mediaPosFinal and
  * reprovadoPorFalta are accepted as the previous names of, respectively,
- * averageCalculationSpecification, averageBeforeFinalExam,
- * averageAfterFinalExam and failedByAbsence.
+ * averageCalculationSpecification, averageAfterFinalExam and failedByAbsence.
+ * Stored averageBeforeFinalExam (or legacy mediaPreFinal) values are ignored
+ * when loading: the current value is always calculated from the grades.
  *   }]
  * }
  *
@@ -140,14 +141,10 @@ export class JsonFileRepository implements AppStateRepository {
           enrollment.addOrUpdateEvaluation(evaluation.getGoal(), evaluation.getGrade());
         });
       }
-      // Averages and attendance status, when present in the file. The names
+      // Final exam average and attendance status, when present in the file. The names
       // on the right of each ?? are the ones used by previous versions.
-      const averageBeforeFinalExam = enrollmentData.averageBeforeFinalExam ?? enrollmentData.mediaPreFinal;
       const averageAfterFinalExam = enrollmentData.averageAfterFinalExam ?? enrollmentData.mediaPosFinal;
       const failedByAbsence = enrollmentData.failedByAbsence ?? enrollmentData.reprovadoPorFalta;
-      if (typeof averageBeforeFinalExam !== 'undefined') {
-        enrollment.setAverageBeforeFinalExam(averageBeforeFinalExam);
-      }
       if (typeof averageAfterFinalExam !== 'undefined') {
         enrollment.setAverageAfterFinalExam(averageAfterFinalExam);
       }
