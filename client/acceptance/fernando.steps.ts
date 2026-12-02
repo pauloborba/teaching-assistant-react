@@ -38,6 +38,12 @@ const MODELS: Record<string, AverageCalculationModel> = {
   'média simples': 'simple'
 };
 
+const COLORS: Record<string, { status: string; rgb: string }> = {
+  verde: { status: 'approved', rgb: 'rgb(74, 222, 128)' },
+  amarelo: { status: 'final', rgb: 'rgb(250, 204, 21)' },
+  vermelho: { status: 'failed', rgb: 'rgb(248, 113, 113)' }
+};
+
 const quotedValues = (text: string): string[] =>
   Array.from(text.matchAll(/"([^"]+)"/g), match => match[1]);
 
@@ -92,7 +98,7 @@ async function expectRow(student: string, grades: string[], average: string) {
 async function configureModel(model: AverageCalculationModel, weights?: string[]) {
   await send(`${classPath}/average-calculation-specification`, 'PUT', {
     model,
-    // Fixture limits for calculation scenarios.
+    // Fixture defaults; color scenarios can explicitly replace both limits.
     minimumAverageToPass: 7,
     minimumAverageForFinalExam: 3,
     ...(model === 'weighted' && {
@@ -192,6 +198,21 @@ Given('a turma está configurada com o tipo de média {string}', configuredModel
 // Also accepts the wording used by earlier scenarios.
 Given('a opção {string} está selecionada', configuredModel);
 
+Given('o limiar de aprovação é {string} e o limiar para a final é {string}', async (passing: string, finalExam: string) => {
+  const classes = await send('/api/classes');
+  const specification = classes.find((classObj: { id: string }) => classObj.id === classId).averageCalculationSpecification;
+  assert.ok(specification.model, 'Configure the class model before its thresholds');
+  await send(`${classPath}/average-calculation-specification`, 'PUT', {
+    model: specification.model,
+    minimumAverageToPass: Number(passing),
+    minimumAverageForFinalExam: Number(finalExam),
+    ...(specification.model === 'weighted' && { goalWeights: specification.goalWeights })
+  });
+  await openEvaluations();
+  assert.equal(await page.$eval('#passingAverage', el => Number((el as HTMLInputElement).value)), Number(passing));
+  assert.equal(await page.$eval('#finalExamAverage', el => Number((el as HTMLInputElement).value)), Number(finalExam));
+});
+
 Given(/^os pesos são (.+) nas metas (.+?)\s*,?\s*respectivamente$/, async (weightsText: string, goalsText: string) => {
   const weights = quotedValues(weightsText);
   assert.equal(weights.length, goals.length, 'Expected one weight for each of the six goals');
@@ -253,6 +274,19 @@ When('apago a nota na meta {string}', async (goal: string) => {
   await changeGrade('', goal);
 });
 
+When('altero o limiar para a final para {string}', async (value: string) => {
+  actionStarted = true;
+  await page.click('#finalExamAverage', { clickCount: 3 });
+  await page.keyboard.press('Backspace');
+  await page.type('#finalExamAverage', value);
+  const saved = page.waitForResponse(response => response.url().endsWith('/average-calculation-specification') && response.request().method() === 'PUT');
+  const reloaded = page.waitForResponse(response => response.url().endsWith('/api/classes') && response.request().method() === 'GET');
+  await page.click('[data-testid="save-average-calculation"]');
+  const response = await saved;
+  assert.ok(response.ok(), `Threshold update rejected: ${response.status()} ${await response.text()}`);
+  assert.ok((await reloaded).ok(), 'Could not reload the class after updating the threshold');
+  await waitReady();
+});
 Then('eu continuo na página {string} na turma {string}', async (name: string, className: string) => {
   assert.equal(name, 'Evaluations'); assert.equal(className, 'ESS - (2026/1)');
   assert.equal(await page.$eval('#classSelect', el => (el as HTMLSelectElement).value), classId);
@@ -262,13 +296,29 @@ Then('eu vejo uma mensagem de aviso sobre o tipo de média', async () => {
   await page.waitForSelector('[role="alert"]');
   assert.match(await page.$eval('[role="alert"]', el => el.textContent || ''), /Tipo de Média/);
 });
-Then('o campo {string} da aluna {string} não está colorida', async (field: string, student: string) => {
-  assert.equal(field, 'média'); assert.equal(student, 'Marina');
-  assert.equal(await page.$eval('[data-testid="numeric-average"]', el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+async function expectAverageColor(student: string, rgb: string) {
+  await page.waitForFunction((name, expected) => {
+    const row = Array.from(document.querySelectorAll('.student-row'))
+      .find(row => row.querySelector('.student-name-cell')?.textContent === name);
+    const cell = row?.querySelector('[data-testid="numeric-average"]');
+    return cell && getComputedStyle(cell).backgroundColor === expected;
+  }, {}, student, rgb);
+  const actual = await page.$$eval('.student-row', (rows, name) => {
+    const cell = rows.find(row => row.querySelector('.student-name-cell')?.textContent === name)
+      ?.querySelector('[data-testid="numeric-average"]');
+    return cell ? getComputedStyle(cell).backgroundColor : null;
+  }, student);
+  assert.equal(actual, rgb);
+}
+
+Then(/^o campo "([^"]+)" da aluna "([^"]+)" não está colorid[oa]$/, async (field: string, student: string) => {
+  assert.equal(field, 'média');
+  await expectAverageColor(student, 'rgb(255, 255, 255)');
 });
-Then('o campo {string} da aluna {string} está colorido de verde', async (field: string, student: string) => {
-  assert.equal(field, 'média'); assert.equal(student, 'Marina');
-  assert.equal(await page.$eval('[data-testid="numeric-average"]', el => getComputedStyle(el).backgroundColor), 'rgb(209, 250, 229)');
+Then('o campo {string} da aluna {string} está colorido de {word}', async (field: string, student: string, color: string) => {
+  assert.equal(field, 'média');
+  assert.ok(Object.prototype.hasOwnProperty.call(COLORS, color), `Unknown color: ${color}`);
+  await expectAverageColor(student, COLORS[color].rgb);
 });
 Then('abaixo das linhas dos alunos tem a legenda das cores', async () => {
   assert.ok(await page.$('[data-testid="average-legend"]'), 'Legenda das cores não encontrada abaixo da tabela');
@@ -276,8 +326,8 @@ Then('abaixo das linhas dos alunos tem a legenda das cores', async () => {
   assert.ok(below);
 });
 Then('a cor {word} tem a informação {string}', async (color: string, label: string) => {
-  const colors: Record<string, [string, string]> = { verde: ['approved', 'rgb(209, 250, 229)'], amarelo: ['final', 'rgb(254, 243, 199)'], vermelho: ['failed', 'rgb(254, 202, 202)'] };
-  const [status, rgb] = colors[color];
+  assert.ok(Object.prototype.hasOwnProperty.call(COLORS, color), `Unknown color: ${color}`);
+  const { status, rgb } = COLORS[color];
   const value = await page.$eval(`[data-testid="average-legend"] .average-${status}`, el => ({ text: el.textContent, background: getComputedStyle(el).backgroundColor }));
   assert.deepEqual(value, { text: label, background: rgb });
 });
