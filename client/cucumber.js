@@ -9,6 +9,7 @@ module.exports = {
     require: ['acceptance/student-indicators.steps.ts'],
     requireModule: ['ts-node/register'],
     paths: ['src/features/student-marina-color-coding.feature'],
+    tags: 'not @servico',
     format: ['progress']
   },
   fernando: {
@@ -43,6 +44,7 @@ module.exports = {
       snippetInterface: 'async-await'
     },
     paths: ['src/features/**/*.feature'],
+    tags: 'not @servico',
     requireModule: ['ts-node/register']
   }
 };

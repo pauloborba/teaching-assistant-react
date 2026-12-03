@@ -105,12 +105,18 @@ Given('a aluna {string} tem média {string} e a contagem de matrículas anterior
 );
 
 When('seleciono essa turma no filtro da aba {string}', async function (this: IndicatorWorld, tab: string) {
+  
+  // 1. Abrir a página
   context = await browser.createBrowserContext();
   page = await context.newPage();
   await page.goto(origin);
+
+  // 2. Clicar na aba
   const tabSelector = `[data-testid="${tab.toLowerCase()}-tab"]`;
   await page.waitForSelector(tabSelector, { visible: true });
   await page.$eval(tabSelector, button => (button as HTMLButtonElement).click());
+  
+  // 3. Esperar a opção da turma e selecionar
   try {
     await page.waitForFunction((id, label) =>
       Array.from(document.querySelectorAll<HTMLOptionElement>('#classSelect option')).some(option =>
