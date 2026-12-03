@@ -29,11 +29,16 @@ import {
 } from './models/RoteiroAlunoService';
 import { MENSAGEM_IMAGEM_INVALIDA } from './models/RoteiroAluno';
 
+import { Monitor, MonitorList, StatusMonitor } from './models/Monitor';
+import { Alocacao, AlocacaoList } from './models/Alocacao';
+import { AlocacaoService } from './services/AlocacaoService';
+import { createAlocacaoRouter } from './routes/alocacaoRoutes';
+
 // usado para ler arquivos em POST
 const multer = require('multer');
 
 // pasta usada para salvar os upload's feitos
-const upload_dir = multer({dest: 'tmp_data/'})
+const upload_dir = multer({ dest: 'tmp_data/' });
 
 const app = express();
 const PORT = 3005;
@@ -46,9 +51,18 @@ app.use(express.json());
 const UPLOADS_DIR = path.resolve('./uploads');
 app.use('/uploads', express.static(UPLOADS_DIR));
 
+// Helper function to clean CPF
+const cleanCPF = (cpf: string): string => {
+  return cpf.replace(/[.-]/g, '');
+};
+
 // In-memory storage with file persistence
 const studentSet = new StudentSet();
 const classes = new Classes();
+const monitorList = new MonitorList();
+const alocacaoList = new AlocacaoList();
+const alocacaoService = new AlocacaoService(monitorList, alocacaoList);
+
 const questaoList = new QuestaoList();
 const roteiroAlunoList = new RoteiroAlunoList();
 const roteiroService = new RoteiroService(new RoteiroList(), questaoList, {
@@ -59,6 +73,7 @@ const roteiroList = roteiroService.getRoteiroList();
 const questaoService = new QuestaoService(questaoList, roteiroList);
 const roteiroAlunoService = new RoteiroAlunoService(roteiroList, roteiroAlunoList, classes, questaoList);
 const comparacaoService = new ComparacaoService(classes, roteiroList, roteiroAlunoList);
+
 const dataFile = path.resolve('./data/app-data.json');
 
 // Persistence functions
@@ -89,9 +104,11 @@ const saveDataToFile = (): void => {
       })),
       questoes: questaoList.getAll().map(questao => questao.toJSON()),
       roteiros: roteiroList.getAll().map(roteiro => roteiro.toJSON()),
-      roteirosAlunos: roteiroAlunoList.getAll().map(roteiroAluno => roteiroAluno.toJSON())
+      roteirosAlunos: roteiroAlunoList.getAll().map(roteiroAluno => roteiroAluno.toJSON()),
+      monitors: monitorList.getAll().map(m => m.toJSON()),
+      alocacoes: alocacaoList.getAll().map(a => a.toJSON())
     };
-    
+
     ensureDataDirectory();
     fs.writeFileSync(dataFile, JSON.stringify(data, null, 2), 'utf8');
   } catch (error) {
@@ -105,7 +122,7 @@ const loadDataFromFile = (): void => {
     if (fs.existsSync(dataFile)) {
       const fileContent = fs.readFileSync(dataFile, 'utf-8');
       const data = JSON.parse(fileContent);
-      
+
       // Load students
       if (data.students && Array.isArray(data.students)) {
         data.students.forEach((studentData: any) => {
@@ -114,7 +131,7 @@ const loadDataFromFile = (): void => {
             studentData.cpf,
             studentData.email
           );
-          
+
           try {
             studentSet.addStudent(student);
           } catch (error) {
@@ -133,10 +150,10 @@ const loadDataFromFile = (): void => {
             // Load enrollments for this class
             if (classData.enrollments && Array.isArray(classData.enrollments)) {
               classData.enrollments.forEach((enrollmentData: any) => {
-                const student = studentSet.findStudentByCPF(enrollmentData.studentCPF);
+                const student = studentSet.findStudentByCPF(cleanCPF(enrollmentData.studentCPF));
                 if (student) {
                   const enrollment = classObj.addEnrollment(student);
-                  
+
                   // Load evaluations for this enrollment
                   if (enrollmentData.evaluations && Array.isArray(enrollmentData.evaluations)) {
                     enrollmentData.evaluations.forEach((evalData: any) => {
@@ -144,7 +161,7 @@ const loadDataFromFile = (): void => {
                       enrollment.addOrUpdateEvaluation(evaluation.getGoal(), evaluation.getGrade());
                     });
                   }
-                    
+
                   // Load medias and attendance status if provided in the data file
                   if (typeof enrollmentData.mediaPreFinal !== 'undefined') {
                     enrollment.setMediaPreFinal(enrollmentData.mediaPreFinal);
@@ -160,7 +177,6 @@ const loadDataFromFile = (): void => {
                 }
               });
             }
-
           } catch (error) {
             console.error(`Error adding class ${classData.topic}:`, error);
           }
@@ -200,6 +216,43 @@ const loadDataFromFile = (): void => {
         });
       }
 
+      // Load monitors
+      if (data.monitors && Array.isArray(data.monitors)) {
+        data.monitors.forEach((m: any) => {
+          try {
+            monitorList.add(new Monitor(m.id, m.name, m.email, m.status || StatusMonitor.DISPONIVEL));
+          } catch (error) {
+            console.error(`Error adding monitor ${m.name}:`, error);
+          }
+        });
+      }
+
+      // Load alocacoes
+      if (data.alocacoes && Array.isArray(data.alocacoes)) {
+        data.alocacoes.forEach((a: any) => {
+          try {
+            const rawCPF = a.aluno?.cpf || a.alunoCPF;
+            const student = rawCPF ? studentSet.findStudentByCPF(cleanCPF(rawCPF)) : undefined;
+            const monitor = monitorList.findById(a.monitor?.id || a.monitorId);
+            const classObj = a.classId ? classes.findClassById(a.classId) : undefined;
+
+            if (student && monitor && classObj) {
+              alocacaoList.add(new Alocacao(a.classId, student, monitor));
+            } else {
+              console.warn('Skipping alocacao during load due to missing reference:', {
+                classId: a.classId,
+                cpf: rawCPF,
+                monitorId: a.monitor?.id || a.monitorId,
+                hasStudent: Boolean(student),
+                hasMonitor: Boolean(monitor),
+                hasClass: Boolean(classObj)
+              });
+            }
+          } catch (error) {
+            console.error('Error loading alocacao from file:', error);
+          }
+        });
+      }
     }
   } catch (error) {
     console.error('Error loading data from file:', error);
@@ -226,12 +279,15 @@ const triggerSave = (): void => {
 // Load existing data on startup (only in non-test mode)
 if (!isTestMode) {
   loadDataFromFile();
-}
 
-// Helper function to clean CPF
-const cleanCPF = (cpf: string): string => {
-  return cpf.replace(/[.-]/g, '');
-};
+  // STUB: seed inicial de monitores pré-cadastrados
+  if (monitorList.getAll().length === 0) {
+    monitorList.add(new Monitor('m1', 'Lucas Silva', 'lucas@cin.ufpe.br', StatusMonitor.DISPONIVEL));
+    monitorList.add(new Monitor('m2', 'Maria Oliveira', 'maria@cin.ufpe.br', StatusMonitor.DISPONIVEL));
+    monitorList.add(new Monitor('m3', 'Pedro Santos', 'pedro@cin.ufpe.br', StatusMonitor.INDISPONIVEL));
+    triggerSave();
+  }
+}
 
 // Routes
 
@@ -249,7 +305,7 @@ app.get('/api/students', (req: Request, res: Response) => {
 app.post('/api/students', (req: Request, res: Response) => {
   try {
     const { name, cpf, email } = req.body;
-    
+
     if (!name || !cpf || !email) {
       return res.status(400).json({ error: 'Name, CPF, and email are required' });
     }
@@ -268,11 +324,11 @@ app.put('/api/students/:cpf', (req: Request, res: Response) => {
   try {
     const { cpf } = req.params;
     const { name, email } = req.body;
-    
+
     if (!name || !email) {
       return res.status(400).json({ error: 'Name and email are required for update' });
     }
-    
+
     const updatedStudent = new Student(name, cpf, email);
     const result = studentSet.updateStudent(updatedStudent);
     triggerSave();
@@ -288,11 +344,11 @@ app.delete('/api/students/:cpf', (req: Request, res: Response) => {
     const { cpf } = req.params;
     const cleanedCPF = cleanCPF(cpf);
     const success = studentSet.removeStudent(cleanedCPF);
-    
+
     if (!success) {
       return res.status(404).json({ error: 'Student not found' });
     }
-    
+
     triggerSave();
     res.status(204).send();
   } catch (error) {
@@ -306,11 +362,11 @@ app.get('/api/students/:cpf', (req: Request, res: Response) => {
     const { cpf } = req.params;
     const cleanedCPF = cleanCPF(cpf);
     const student = studentSet.findStudentByCPF(cleanedCPF);
-    
+
     if (!student) {
       return res.status(404).json({ error: 'Student not found' });
     }
-    
+
     res.json(student.toJSON());
   } catch (error) {
     res.status(400).json({ error: (error as Error).message });
@@ -329,7 +385,6 @@ app.post('/api/students/login', (req: Request, res: Response) => {
     const student = studentSet.findStudentByCPF(cleanCPF(String(cpf)));
     const emailInformado = String(email).trim().toLowerCase();
 
-    
     if (!student || student.email.toLowerCase() !== emailInformado) {
       return res.status(401).json({ error: 'CPF ou email não conferem' });
     }
@@ -523,7 +578,7 @@ app.get('/api/classes', (req: Request, res: Response) => {
 app.post('/api/classes', (req: Request, res: Response) => {
   try {
     const { topic, semester, year } = req.body;
-    
+
     if (!topic || !semester || !year) {
       return res.status(400).json({ error: 'Topic, semester, and year are required' });
     }
@@ -542,11 +597,11 @@ app.put('/api/classes/:id', (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { topic, semester, year } = req.body;
-    
+
     if (!topic || !semester || !year) {
       return res.status(400).json({ error: 'Topic, semester, and year are required' });
     }
-    
+
     const existingClass = classes.findClassById(id);
     if (!existingClass) {
       return res.status(404).json({ error: 'Class not found' });
@@ -555,7 +610,7 @@ app.put('/api/classes/:id', (req: Request, res: Response) => {
     existingClass.setTopic(topic);
     existingClass.setSemester(semester);
     existingClass.setYear(year);
-    
+
     triggerSave();
     res.json(existingClass.toJSON());
   } catch (error) {
@@ -568,11 +623,11 @@ app.delete('/api/classes/:id', (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const success = classes.removeClass(id);
-    
+
     if (!success) {
       return res.status(404).json({ error: 'Class not found' });
     }
-    
+
     triggerSave();
     res.status(204).send();
   } catch (error) {
@@ -585,7 +640,7 @@ app.post('/api/classes/:classId/enroll', (req: Request, res: Response) => {
   try {
     const { classId } = req.params;
     const { studentCPF } = req.body;
-    
+
     if (!studentCPF) {
       return res.status(400).json({ error: 'Student CPF is required' });
     }
@@ -612,7 +667,7 @@ app.post('/api/classes/:classId/enroll', (req: Request, res: Response) => {
 app.delete('/api/classes/:classId/enroll/:studentCPF', (req: Request, res: Response) => {
   try {
     const { classId, studentCPF } = req.params;
-    
+
     const classObj = classes.findClassById(classId);
     if (!classObj) {
       return res.status(404).json({ error: 'Class not found' });
@@ -620,11 +675,11 @@ app.delete('/api/classes/:classId/enroll/:studentCPF', (req: Request, res: Respo
 
     const cleanedCPF = cleanCPF(studentCPF);
     const success = classObj.removeEnrollment(cleanedCPF);
-    
+
     if (!success) {
       return res.status(404).json({ error: 'Student not enrolled in this class' });
     }
-    
+
     triggerSave();
     res.status(204).send();
   } catch (error) {
@@ -636,7 +691,7 @@ app.delete('/api/classes/:classId/enroll/:studentCPF', (req: Request, res: Respo
 app.get('/api/classes/:classId/enrollments', (req: Request, res: Response) => {
   try {
     const { classId } = req.params;
-    
+
     const classObj = classes.findClassById(classId);
     if (!classObj) {
       return res.status(404).json({ error: 'Class not found' });
@@ -683,7 +738,7 @@ app.put('/api/classes/:classId/enrollments/:studentCPF/evaluation', (req: Reques
   try {
     const { classId, studentCPF } = req.params;
     const { goal, grade } = req.body;
-    
+
     if (!goal) {
       return res.status(400).json({ error: 'Goal is required' });
     }
@@ -779,7 +834,7 @@ app.get('/api/roteiros/:id/respostas-tempo-nota', (req: Request, res: Response) 
 app.get('/api/classes/:classId/report', (req: Request, res: Response) => {
   try {
     const { classId } = req.params;
-    
+
     const classObj = classes.findClassById(classId);
     if (!classObj) {
       return res.status(404).json({ error: 'Class not found' });
@@ -965,6 +1020,8 @@ if (process.env.NODE_ENV !== 'production') {
     questaoList.clear();
     roteiroList.clear();
     roteiroAlunoList.clear();
+    monitorList.getAll().forEach(m => monitorList.remove(m.getId()));
+    alocacaoList.getAll().forEach(a => alocacaoList.remove(a.getAluno().getCPF(), a.getClassId()));
     loadDataFromFile();
   };
 
@@ -992,8 +1049,28 @@ if (process.env.NODE_ENV !== 'production') {
   });
 }
 
+// Allocation & Monitor stub routes
+app.use('/api', createAlocacaoRouter({
+  classes,
+  studentSet,
+  monitorList,
+  alocacaoList,
+  alocacaoService,
+  triggerSave
+}));
+
 // Export the app for testing
-export { app, studentSet, classes, roteiroService, questaoList, roteiroList, roteiroAlunoList };
+export {
+  app,
+  studentSet,
+  classes,
+  roteiroService,
+  questaoList,
+  roteiroList,
+  roteiroAlunoList,
+  monitorList,
+  alocacaoList
+};
 
 // Only start the server if this file is run directly (not imported for testing)
 if (require.main === module) {

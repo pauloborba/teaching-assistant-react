@@ -3,6 +3,7 @@ import { Class } from '../types/Class';
 import Roteiros from './Roteiros';
 import ResponseTimeReport from './ResponseTimeReport';
 import RelatorioRoteiro from './RelatorioRoteiro';
+import AlocacaoMonitores from './AlocacaoMonitores';
 import './Roteiros.css';
 
 interface RoteirosPainelProps {
@@ -10,9 +11,9 @@ interface RoteirosPainelProps {
   onError?: (message: string) => void;
 }
 
-type RoteirosSubAba = 'cadastro' | 'desempenho' | 'correlacao';
+type RoteirosSubAba = 'cadastro' | 'desempenho' | 'correlacao' | 'alocacao';
 
-// Aba "Roteiros" do professor, com sub-abas para o cadastro e os relatórios
+// Aba "Roteiros" do professor, com sub-abas para o cadastro, relatórios e alocação de monitores
 const RoteirosPainel: React.FC<RoteirosPainelProps> = ({ turmas, onError }) => {
   const [subAba, setSubAba] = useState<RoteirosSubAba>('cadastro');
 
@@ -20,6 +21,7 @@ const RoteirosPainel: React.FC<RoteirosPainelProps> = ({ turmas, onError }) => {
     { id: 'cadastro', label: 'Cadastro e acompanhamento' },
     { id: 'desempenho', label: 'Relatório de desempenho' },
     { id: 'correlacao', label: 'Relatório de correlação' },
+    { id: 'alocacao', label: 'Alocação de monitores' },
   ];
 
   return (
@@ -39,9 +41,9 @@ const RoteirosPainel: React.FC<RoteirosPainelProps> = ({ turmas, onError }) => {
       </div>
 
       {subAba === 'cadastro' && <Roteiros turmas={turmas} onError={onError} />}
-
       {subAba === 'desempenho' && <RelatorioRoteiro classes={turmas} />}
       {subAba === 'correlacao' && <ResponseTimeReport turmas={turmas} />}
+      {subAba === 'alocacao' && (<AlocacaoMonitores classes={turmas} onError={onError ?? (() => {})} />)}
     </div>
   );
 };
