@@ -55,6 +55,9 @@ BeforeAll({ timeout: 150000 }, async () => {
 
 After(async () => {
   try {
+    if (context && process.env.GUI_HEADLESS !== '1') {
+      await new Promise<void>(resolve => setTimeout(resolve, 5000));
+    }
     await context?.close();
   } finally {
     context = undefined;
