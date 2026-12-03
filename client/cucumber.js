@@ -5,6 +5,12 @@
 process.env.TS_NODE_PROJECT = process.env.TS_NODE_PROJECT || 'tsconfig.test.json';
 
 module.exports = {
+  studentIndicators: {
+    require: ['acceptance/student-indicators.steps.ts'],
+    requireModule: ['ts-node/register'],
+    paths: ['src/features/student-marina-color-coding.feature'],
+    format: ['progress']
+  },
   fernando: {
     require: ['acceptance/fernando.steps.ts'],
     requireModule: ['ts-node/register'],
