@@ -81,9 +81,21 @@ export class Report implements IReportGenerator {
     return 0; 
   }
 
-  private calculateClassAverage(): number {
-    // Not implemented yet.
-    return 0;
+  public calculateClassAverage(): number | null {
+    let sum = 0;
+    let count = 0;
+
+    for (const enrollment of this.classObj.getEnrollments()) {
+      const average = enrollment.getAverageBeforeFinalExam();
+      if (average === null || !Number.isFinite(average)) {
+        continue;
+      }
+
+      sum += average;
+      count += 1;
+    }
+
+    return count === 0 ? null : sum / count;
   }
 
   private isStudentApproved(enrollment: Enrollment): boolean {

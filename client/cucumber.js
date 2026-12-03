@@ -5,6 +5,12 @@
 process.env.TS_NODE_PROJECT = process.env.TS_NODE_PROJECT || 'tsconfig.test.json';
 
 module.exports = {
+  studentIndicators: {
+    require: ['acceptance/student-indicators.steps.ts'],
+    requireModule: ['ts-node/register'],
+    paths: ['src/features/student-marina-color-coding.feature'],
+    format: ['progress']
+  },
   fernando: {
     require: ['acceptance/fernando.steps.ts'],
     requireModule: ['ts-node/register'],
@@ -16,6 +22,12 @@ module.exports = {
     requireModule: ['ts-node/register'],
     paths: ['src/features/joao-importar-notas.feature'],
     format: ['progress', 'json:reports/joao.json', 'html:reports/joao.html']
+  },
+  ludi: {
+    require: ['acceptance/ludi.steps.ts'],
+    requireModule: ['ts-node/register'],
+    paths: ['src/features/ludi-definicao-calculo-media.feature'],
+    format: ['progress', 'json:reports/ludi.json', 'html:reports/ludi.html']
   },
   default: {
     require: [
