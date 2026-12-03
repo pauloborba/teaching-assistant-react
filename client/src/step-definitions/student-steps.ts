@@ -25,6 +25,7 @@ let testStudentCPF: string;
 Before({ tags: '@gui' }, async function () {
   browser = await launch({ 
     headless: false, // Set to true for CI/CD
+    args: ['--no-sandbox'],
     slowMo: 50 // Slow down actions for visibility
   });
   page = await browser.newPage();

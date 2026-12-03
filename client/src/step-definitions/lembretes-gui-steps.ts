@@ -33,7 +33,7 @@ const fuso = 'America/Sao_Paulo';
 function dataCy(nome: string): string {
   // Mantém válido o seletor se o ID da turma contiver aspas ou barras invertidas.
   const valor = nome.replace(/["\\\n\r\f]/g, caractere =>
-    `\\${caractere.charCodeAt(0).toString(16)} `
+    `\\${caractere.charCodeAt(0).toString(16)} ` // Converte o caractere em um escape CSS hexadecimal. O espaço delimita o fim do código.
   );
   return `[data-cy="${valor}"]`;
 }
@@ -68,6 +68,10 @@ function naConfiguracao(seletor: string): string {
   return `${SELETORES.configuracaoPagina} ${seletor}`;
 }
 
+// O formulário e a lista salva usam a mesma ordem, com índices a partir de zero.
+const indicesDosLembretes = { primeiro: 0, segundo: 1, terceiro: 2 };
+type OrdemLembrete = keyof typeof indicesDosLembretes; // Usa as chaves do objeto como valores permitidos: primeiro, segundo e terceiro.
+
 let pasta: string | undefined;
 let servidor: Server | undefined;
 let navegador: Browser | undefined;
@@ -100,34 +104,34 @@ async function requisitar(
 
 /** Espera o botão ficar visível e habilitado antes do clique. */
 async function clicar(seletor: string): Promise<void> {
-  const botao = await pagina.waitForSelector(`${seletor}:enabled`, { visible: true });
+  const botao = await pagina.waitForSelector(`${seletor}:enabled`, { visible: true }); // O Puppeteer espera o botão aparecer visível e habilitado.
   assert(botao);
   await botao.click();
 }
 
 /** Encontra o campo habilitado e dispara os eventos que o React usa para receber o valor. */
 async function preencher(seletor: string, valor: string, indiceDaLinha?: number): Promise<void> {
-  const alvo = await pagina.waitForFunction((campo, linhas, indice) => {
+  const alvo = await pagina.waitForFunction((campo, linhas, indice) => { // O Puppeteer repete a busca no Chrome até encontrar um campo habilitado.
     // Com índice, a busca pelo campo acontece dentro da linha escolhida.
     const contexto = indice === undefined ? document : document.querySelectorAll(linhas)[indice];
     return contexto?.querySelector<HTMLInputElement>(`${campo}:enabled`);
   }, {}, seletor, naConfiguracao(SELETORES.lembreteLinha), indiceDaLinha);
 
-  const elemento = alvo.asElement();
+  const elemento = alvo.asElement(); // O Puppeteer retorna uma referência ao elemento se encontrou um, ou null.
   assert(elemento);
 
-  await elemento.evaluate((campo, texto) => {
-    // Preserva o setter e os eventos que o React usa para detectar a edição.
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
-      ?.set?.call(campo, texto);
-    campo.dispatchEvent(new Event('input', { bubbles: true }));
+  await elemento.evaluate((campo, texto) => { // O Puppeteer executa este bloco dentro do Chrome, onde o campo e os eventos do DOM existem.
+    const propriedadeValor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    const definirValor = propriedadeValor?.set;
+    definirValor?.call(campo, texto); // Chama o setter nativo no campo para manter a alteração detectável pelo React.
+    campo.dispatchEvent(new Event('input', { bubbles: true })); // Dispara os eventos da edição e permite que eles cheguem aos elementos pais.
     campo.dispatchEvent(new Event('change', { bubbles: true }));
   }, valor);
 }
 
 /** Espera o conteúdo esperado no elemento que o seletor e a posição indicam. */
 async function conferirTexto(seletor: string, esperado: string, indice = 0): Promise<void> {
-  await pagina.waitForFunction((alvo, texto, posicao) =>
+  await pagina.waitForFunction((alvo, texto, posicao) => // O Puppeteer repete a comparação no Chrome até o texto bater.
     document.querySelectorAll(alvo)[posicao]?.textContent?.trim() === texto,
   {}, seletor, esperado, indice);
 }
@@ -141,9 +145,9 @@ function obterTurmaDoCenario(nome: string): TurmaDoCenario {
 
 /** Cria a turma na API e guarda a rota de lembretes para os próximos passos. */
 async function cadastrarTurmaDoCenario(nome: string): Promise<void> {
-  const identificacao = /^(\d{4})\.([12]) de (.+)$/.exec(nome);
+  const identificacao = /^(\d{4})\.([12]) de (.+)$/.exec(nome); // Extrai ano, semestre e disciplina de um nome como "2026.2 de ESS".
   assert(identificacao, `Identificação de turma inválida: ${nome}`);
-  const [, ano, semestre, topic] = identificacao;
+  const [, ano, semestre, topic] = identificacao; // A primeira posição contém o nome inteiro. As seguintes contêm os grupos capturados.
 
   const resposta = await requisitar('POST', '/api/classes', 201, {
     topic, year: Number(ano), semester: Number(semestre)
@@ -159,7 +163,7 @@ async function cadastrarTurmaDoCenario(nome: string): Promise<void> {
 async function prepararLembretes(nome: string, datas: string[]): Promise<void> {
   const turma = obterTurmaDoCenario(nome);
   const lembretes = datas.map((data, indice) => {
-    const instante = new Date(dataParaCampo(data)).toISOString();
+    const instante = new Date(dataParaCampo(data)).toISOString(); // Converte a data e a hora do cenário para UTC antes de separar os campos da API.
     return {
       id: `lembrete-existente-${indice + 1}`,
       data: instante.slice(0, 10),
@@ -174,6 +178,39 @@ async function prepararLembretes(nome: string, datas: string[]): Promise<void> {
   turma.anterior = await resposta.json();
 }
 
+/** Prepara um lembrete já enviado e os pendentes diretamente no domínio da API isolada. */
+async function prepararLembretesComEnvio(
+  nome: string,
+  dataEnviada: string,
+  datasPendentes: string[]
+): Promise<void> {
+  const turma = obterTurmaDoCenario(nome);
+
+  const { classes } = require('../../../server/src/server') as { classes: ClassesDaApiDeTeste }; // Lê as turmas da mesma instância da API que o Before carregou para este cenário.
+  const turmaNoServidor = classes.findClassById(turma.id);
+  assert(turmaNoServidor, `Turma não encontrada no servidor de teste: ${nome}`);
+
+  const configuracao = turmaNoServidor.obterConfiguracaoLembretes();
+  const registros = [
+    { dataLocal: dataEnviada, estado: 'Enviado' as const },
+    ...datasPendentes.map(dataLocal => ({ dataLocal, estado: 'Não enviado' as const }))
+  ];
+
+  registros.forEach(({ dataLocal, estado }, indice) => {
+    const instante = new Date(dataParaCampo(dataLocal)).toISOString();
+    configuracao.add(new Lembrete({
+      id: `lembrete-existente-${indice + 1}`,
+      data: instante.slice(0, 10),
+      horario: instante.slice(11, 16),
+      estado
+    }));
+  });
+
+  // Guarda os registros iniciais para a comparação pela API no Then.
+  const resposta = await requisitar('GET', turma.rota, 200);
+  turma.anterior = await resposta.json();
+}
+
 /** Inicia uma API própria para cada cenário, com o arquivo de dados em uma pasta isolada. */
 Before({ tags, timeout: 30_000 }, async function () {
   turmasDoCenario.clear();
@@ -182,18 +219,18 @@ Before({ tags, timeout: 30_000 }, async function () {
   const caminhoServidor = require.resolve('../../../server/src/server');
 
   // O servidor resolve o caminho do arquivo de dados na inicialização.
-  const http = (() => {
+  const http = (() => { // Executa este bloco imediatamente e guarda em http o servidor retornado.
     process.chdir(pasta);
     try {
-      delete require.cache[caminhoServidor];
+      delete require.cache[caminhoServidor]; // Retira o módulo da memória do Node para o próximo require carregar uma API nova na pasta do cenário.
       return createServer(require(caminhoServidor).app);
     } finally {
-      process.chdir(anterior);
+      process.chdir(anterior); // Restaura a pasta original mesmo se o carregamento da API falhar.
     }
   })();
   servidor = http;
 
-  await new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => { // Aguarda a API começar a escutar e repassa ao Cucumber qualquer erro de inicialização.
     http.once('error', reject);
     http.listen(0, '127.0.0.1', resolve); // Escolhe uma porta livre para a API de teste.
   });
@@ -205,13 +242,13 @@ Before({ tags, timeout: 30_000 }, async function () {
 /** Encerra a API e o navegador, libera o relógio simulado e limpa os dados do cenário. */
 After({ tags, timeout: 30_000 }, async function () {
   try {
-    await navegador?.close();
+    await navegador?.close(); // O Puppeteer fecha o Chrome se o navegador já tiver sido aberto.
   } finally {
     try {
       if (servidor) {
-        await new Promise<void>(resolve => servidor!.close(() => resolve()));
+        await new Promise<void>(resolve => servidor!.close(() => resolve())); // Aguarda o callback de close. O ! indica ao TypeScript que o servidor existe neste ponto.
       }
-    } finally {
+    } finally { // Ainda tenta restaurar o relógio e limpar os dados se o fechamento da API falhar.
       if (relogioAtivo) mock.timers.reset();
       if (pasta) rmSync(pasta, { recursive: true, force: true });
       navegador = undefined;
@@ -222,6 +259,7 @@ After({ tags, timeout: 30_000 }, async function () {
   }
 });
 
+// Given — preparação do cenário
 Given('a data atual é {string}', { timeout: 30_000 }, async function (data: string) {
   const agora = new Date(dataParaCampo(data));
   assert.equal(Intl.DateTimeFormat().resolvedOptions().timeZone, fuso);
@@ -284,18 +322,40 @@ Given(
 
 Given('a turma {string} também está cadastrada', cadastrarTurmaDoCenario);
 
-Given('a turma {string} não possui lembretes configurados', async (turma: string) => {
-  const { rota } = obterTurmaDoCenario(turma);
-  const resposta = await requisitar('GET', rota, 200);
-  assert.deepEqual((await resposta.json()).lembretes, []);
-});
-
 Given('o prazo acadêmico da turma {string} é {string}', async (turma: string, data: string) => {
   const { ano, semestre } = obterTurmaDoCenario(turma);
   const prazoAcademico = new Date(dataParaCampo(data)).toISOString();
   await requisitar('PUT', `/api/periodos-academicos/${ano}/${semestre}`, 200, { prazoAcademico });
 });
 
+Given('a turma {string} não possui lembretes configurados', async (turma: string) => {
+  const { rota } = obterTurmaDoCenario(turma);
+  const resposta = await requisitar('GET', rota, 200);
+  assert.deepEqual((await resposta.json()).lembretes, []);
+});
+
+Given('a turma {string} possui um lembrete não enviado para {string}',
+  (turma: string, data: string) => prepararLembretes(turma, [data])
+);
+
+Given('a turma {string} possui dois lembretes não enviados para {string} e {string}',
+  (turma: string, primeiraData: string, segundaData: string) =>
+    prepararLembretes(turma, [primeiraData, segundaData])
+);
+
+Given(
+  'a turma {string} possui um lembrete enviado em {string} e dois não enviados para {string} e {string}',
+  (nome: string, dataEnviada: string, primeiraPendente: string, segundaPendente: string) =>
+    prepararLembretesComEnvio(nome, dataEnviada, [primeiraPendente, segundaPendente])
+);
+
+Given(
+  'a turma {string} possui um lembrete enviado em {string} e um não enviado para {string}',
+  (nome: string, dataEnviada: string, dataPendente: string) =>
+    prepararLembretesComEnvio(nome, dataEnviada, [dataPendente])
+);
+
+// When — ações no formulário
 When('{string} acessa a tela {string} da turma {string}',
   async (_professor: string, tela: string, turma: string) => {
     assert.equal(turma, turmaSelecionada);
@@ -338,19 +398,24 @@ When('marca o lembrete de {string} para remoção', async (data: string) => {
   await botao.click();
 });
 
-// O formulário e a lista salva usam a mesma ordem, com índices a partir de zero.
-const indicesDosLembretes = { primeiro: 0, segundo: 1, terceiro: 2 };
-type OrdemLembrete = keyof typeof indicesDosLembretes;
-
 When(/^define o (primeiro|segundo|terceiro) lembrete para "([^"]+)"$/,
   (ordem: OrdemLembrete, data: string) =>
     preencher(SELETORES.lembreteData, dataParaCampo(data), indicesDosLembretes[ordem])
 );
 
+When('deixa o terceiro lembrete sem data e horário', async () => {
+  await pagina.waitForFunction((linhas, campo, indice) =>
+    document.querySelectorAll(linhas)[indice]
+      ?.querySelector<HTMLInputElement>(campo)?.value === '',
+  {}, naConfiguracao(SELETORES.lembreteLinha), SELETORES.lembreteData, indicesDosLembretes.terceiro);
+  // Só passa quando o terceiro campo existe e está vazio.
+});
+
 When('salva a configuração', () =>
   clicar(naConfiguracao(SELETORES.salvarConfiguracao))
 );
 
+// Then — verificações da tela e da configuração gravada
 Then('{string} permanece na tela {string} da turma {string}',
   async (_professor: string, tela: string, turma: string) => {
     await conferirTexto(naConfiguracao(SELETORES.configuracaoTitulo), tela);
@@ -360,6 +425,10 @@ Then('{string} permanece na tela {string} da turma {string}',
 
 Then('a tela apresenta a confirmação {string}', (mensagem: string) =>
   conferirTexto(naConfiguracao(SELETORES.mensagemSucesso), mensagem)
+);
+
+Then('a tela apresenta o erro {string}', (mensagem: string) =>
+  conferirTexto(naConfiguracao(SELETORES.mensagemErro), mensagem)
 );
 
 Then('a quantidade de lembretes configurados é {string}', (quantidade: string) =>
@@ -374,80 +443,6 @@ Then(/^o (primeiro|segundo|terceiro) lembrete está programado para "([^"]+)"$/,
 Then('o prazo acadêmico apresentado é {string}', (prazo: string) =>
   conferirTexto(naConfiguracao(SELETORES.prazoAcademico), prazo)
 );
-
-Given('a turma {string} possui um lembrete não enviado para {string}',
-  (turma: string, data: string) => prepararLembretes(turma, [data])
-);
-
-Given('a turma {string} possui dois lembretes não enviados para {string} e {string}',
-  (turma: string, primeiraData: string, segundaData: string) =>
-    prepararLembretes(turma, [primeiraData, segundaData])
-);
-
-/** Prepara um lembrete já enviado e os pendentes diretamente no domínio da API isolada. */
-async function prepararLembretesComEnvio(
-  nome: string,
-  dataEnviada: string,
-  datasPendentes: string[]
-): Promise<void> {
-  const turma = obterTurmaDoCenario(nome);
-
-  // Usa o servidor isolado do cenário para preparar um envio que já ocorreu.
-  const { classes } = require('../../../server/src/server') as { classes: ClassesDaApiDeTeste };
-  const turmaNoServidor = classes.findClassById(turma.id);
-  assert(turmaNoServidor, `Turma não encontrada no servidor de teste: ${nome}`);
-
-  const configuracao = turmaNoServidor.obterConfiguracaoLembretes();
-  const registros = [
-    { dataLocal: dataEnviada, estado: 'Enviado' as const },
-    ...datasPendentes.map(dataLocal => ({ dataLocal, estado: 'Não enviado' as const }))
-  ];
-
-  registros.forEach(({ dataLocal, estado }, indice) => {
-    const instante = new Date(dataParaCampo(dataLocal)).toISOString();
-    configuracao.add(new Lembrete({
-      id: `lembrete-existente-${indice + 1}`,
-      data: instante.slice(0, 10),
-      horario: instante.slice(11, 16),
-      estado
-    }));
-  });
-
-  // Guarda os registros iniciais para a comparação pela API no Then.
-  const resposta = await requisitar('GET', turma.rota, 200);
-  turma.anterior = await resposta.json();
-}
-
-Given(
-  'a turma {string} possui um lembrete enviado em {string} e dois não enviados para {string} e {string}',
-  (nome: string, dataEnviada: string, primeiraPendente: string, segundaPendente: string) =>
-    prepararLembretesComEnvio(nome, dataEnviada, [primeiraPendente, segundaPendente])
-);
-
-Given(
-  'a turma {string} possui um lembrete enviado em {string} e um não enviado para {string}',
-  (nome: string, dataEnviada: string, dataPendente: string) =>
-    prepararLembretesComEnvio(nome, dataEnviada, [dataPendente])
-);
-
-When('deixa o terceiro lembrete sem data e horário', async () => {
-  await pagina.waitForFunction((linhas, campo, indice) =>
-    document.querySelectorAll(linhas)[indice]
-      ?.querySelector<HTMLInputElement>(campo)?.value === '',
-  {}, naConfiguracao(SELETORES.lembreteLinha), SELETORES.lembreteData, indicesDosLembretes.terceiro);
-  // Só passa quando o terceiro campo existe e está vazio.
-});
-
-Then('a tela apresenta o erro {string}', (mensagem: string) =>
-  conferirTexto(naConfiguracao(SELETORES.mensagemErro), mensagem)
-);
-
-Then('a configuração gravada permanece igual à anterior', async () => {
-  const { rota, anterior } = obterTurmaDoCenario(turmaSelecionada);
-  assert(anterior);
-  const resposta = await requisitar('GET', rota, 200);
-  assert.deepEqual(await resposta.json(), anterior);
-});
 
 Then('o lembrete de {string} aparece como {string} com a edição bloqueada',
   async (data: string, estado: string) => {
@@ -472,6 +467,13 @@ Then('o lembrete pendente de {string} continua editável', async (data: string) 
     ),
   {}, naConfiguracao(SELETORES.lembreteLinha), SELETORES.lembreteData, dataParaCampo(data));
   // A data esperada precisa estar em um campo habilitado.
+});
+
+Then('a configuração gravada permanece igual à anterior', async () => {
+  const { rota, anterior } = obterTurmaDoCenario(turmaSelecionada);
+  assert(anterior);
+  const resposta = await requisitar('GET', rota, 200);
+  assert.deepEqual(await resposta.json(), anterior);
 });
 
 Then(

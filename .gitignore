@@ -18,3 +18,5 @@ client/cypress/downloads/
 
 # Configuração local do SMTP
 /server/.env
+
+/GUIA-LOCAL-TESTES.md

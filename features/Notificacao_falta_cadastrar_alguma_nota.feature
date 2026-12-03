@@ -16,6 +16,7 @@ Feature: Notificações de pendências no lançamento de notas
 
    # Cenários de GUI
 
+   @historico-notificacoes-gui
    @gui
    # DDD (regra central representada): GET /api/notificacoes/historico devolve os registros Enviado, Falha e Ignorado do agendador de lembretes.
    # Validação: completa (Chrome/Cucumber, perfil historicoGui).
@@ -30,6 +31,7 @@ Feature: Notificações de pendências no lançamento de notas
       And é apresentada a notificação da turma "2026.2 de ESS", registrada em "26/08/2026 às 10:00", com motivo "Nenhuma nota pendente" e status "Ignorado"
       And é apresentada a notificação da turma "2026.2 de ESS", registrada em "25/08/2026 às 09:00", com motivo "Notas pendentes" e status "Enviado"
 
+   @historico-notificacoes-gui
    @gui
    # DDD (regra central representada): a consulta pelo ID usa HistoricoNotificacoes.buscar e devolve os dados registrados na tentativa.
    # Validação: completa (Chrome/Cucumber, perfil historicoGui).
@@ -44,6 +46,7 @@ Feature: Notificações de pendências no lançamento de notas
       And os detalhes preservam a pendência de "Maria Souza" em "Projeto 1"
 
    
+   @historico-notificacoes-gui
    @gui
    # DDD (regra central representada): a aba filtra a listagem recebida usando a disciplina e a turma identificadas no rótulo histórico da tentativa.
    # Validação: completa (Chrome/Cucumber, perfil historicoGui).
@@ -60,6 +63,7 @@ Feature: Notificações de pendências no lançamento de notas
       When o professor limpa os filtros do histórico
       Then o histórico apresenta as turmas "2026.2 de Introdução a Programação", "2026.2 de ESS" e "2026.1 de ESS", nessa ordem
 
+   @historico-notificacoes-gui
    @gui
    # DDD (regra central representada): a consulta pelo ID devolve descricaoFalha do registro da tentativa.
    # Validação: completa (Chrome/Cucumber, perfil historicoGui).
@@ -312,7 +316,7 @@ Feature: Notificações de pendências no lançamento de notas
   
    @service
    # DDD (regra central representada): Class consulta as metas da aba Avaliações nas matrículas e identifica as notas ainda ausentes.
-   # Validação: completa (Jest, Class.test.ts).
+   # Validação: completa (Jest, IdentificacaoPendencias.test.ts).
    Scenario: Identificação correta das notas pendentes
       Given a turma "2026.2 de ESS" possui apenas os alunos matriculados "João da Silva" e "Maria Souza"
       And as notas registradas nas metas da aba Avaliações são
