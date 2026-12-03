@@ -267,6 +267,18 @@ The complete acceptance flows for numeric averages and status colors are pending
 the corresponding application controls. Treat their final acceptance report as
 pending; component and persistence test results are separate evidence.
 
+## João: grade import from a spreadsheet
+
+On the **Evaluations** tab, choose a class, select a `.csv` file and click **Fill table**.
+The first line names the columns: `cpf` and one column per goal (`Requirements`, `Design`, ...).
+Each cell holds a grade of the class model: MA, MPA or MANA (in any case), or a number
+from 0 to 10 in a class with a numeric model. An empty cell keeps the current grade. The delimiter
+may be `,` or `;`. The import is all or nothing and the limit is 1 MB.
+
+```bash
+npm run build --prefix client
+npm run test:bdd:joao --prefix client   # stop `npm run dev` first: it uses ports 3004 and 3005
+```
 ## Ludmila: average calculation definition acceptance tests
 
 ```bash

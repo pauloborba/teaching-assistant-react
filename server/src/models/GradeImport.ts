@@ -1,8 +1,10 @@
 import type { Class } from './Class';
 import type { Enrollment } from './Enrollment';
+import type { EvaluationGrade } from './Evaluation';
+import { isNumericModel } from './AverageCalculationSpecification';
 import { cleanCPF, formatCPF, isCleanCPFValid } from './CPF';
 import { DomainError } from './DomainError';
-import { EVALUATION_GOALS, isNumericGrade } from './Evaluation';
+import { EVALUATION_GOALS, isGrade, isNumericGrade } from './Evaluation';
 import { parseCsv } from './Csv';
 
 /** Header of the column that identifies the student. */
@@ -15,7 +17,7 @@ const IGNORED_COLUMNS = ['nome', 'name'];
 const MAX_REPORTED_PROBLEMS = 5;
 
 /** A decimal number written with a dot or a comma ("7.5" or "7,5"), without sign. */
-const GRADE_FORMAT = /^\d+([.,]\d+)?$/;
+const NUMBER_FORMAT = /^\d+([.,]\d+)?$/;
 
 /** What an import changed. */
 export interface GradeImportResult {
@@ -31,16 +33,21 @@ interface GoalColumn {
 interface GradeUpdate {
   enrollment: Enrollment;
   goal: string;
-  grade: number;
+  grade: EvaluationGrade;
 }
 
 /**
- * Reads a grade typed in a spreadsheet cell: a number from 0 to 10 whose
- * decimal separator may be a dot or a comma.
+ * Reads a grade typed in a spreadsheet cell: a concept (MA, MPA or MANA, in
+ * any case) or a number from 0 to 10 whose decimal separator may be a dot or
+ * a comma. Which of the two the class takes is checked apart, by the class.
  * @returns the grade, or null when the text is not a valid grade
  */
-export function parseGrade(text: string): number | null {
-  if (!GRADE_FORMAT.test(text)) {
+export function parseGrade(text: string): EvaluationGrade | null {
+  const concept = text.toUpperCase();
+  if (isGrade(concept)) {
+    return concept;
+  }
+  if (!NUMBER_FORMAT.test(text)) {
     return null;
   }
   const value = Number(text.replace(',', '.'));
@@ -52,8 +59,9 @@ export function parseGrade(text: string): number | null {
  *
  * The first line names the columns: "cpf" and one column per learning goal
  * (e.g. Requirements, Design), in any order. Each following line holds the
- * grades of one enrolled student; an empty cell keeps the grade the student
- * already has, and a filled one replaces it.
+ * grades of one enrolled student: concepts (MA, MPA, MANA) in a class that
+ * grades with concepts, numbers in a class with a numeric model. An empty
+ * cell keeps the grade the student already has, and a filled one replaces it.
  *
  * The import is all or nothing: the whole spreadsheet is checked before any
  * grade is recorded, so a refused import leaves the class untouched.
@@ -68,6 +76,7 @@ export function importGrades(classObj: Class, csvText: string): GradeImportResul
   }
 
   const { cpfIndex, goalColumns } = readHeader(header.fields);
+  const validGrades = describeValidGrades(classObj);
   const problems: string[] = [];
   const updates: GradeUpdate[] = [];
   const seenCpfs = new Set<string>();
@@ -101,7 +110,16 @@ export function importGrades(classObj: Class, csvText: string): GradeImportResul
       }
       const grade = parseGrade(text);
       if (grade === null) {
-        problems.push(`line ${line}: ${goal} has an invalid grade "${text}" (it must be a number from 0 to 10)`);
+        problems.push(`line ${line}: ${goal} has an invalid grade "${text}" (it must be ${validGrades})`);
+        continue;
+      }
+      try {
+        classObj.checkGradeCanBeRecorded(grade); // the class knows which kind of grade its model takes
+      } catch (error) {
+        if (!(error instanceof DomainError)) {
+          throw error;
+        }
+        problems.push(`line ${line}: ${goal}: ${error.message}`);
         continue;
       }
       updates.push({ enrollment, goal, grade });
@@ -115,9 +133,6 @@ export function importGrades(classObj: Class, csvText: string): GradeImportResul
     throw new DomainError('The spreadsheet has no grades to import');
   }
 
-  // every grade is a number, so one check tells whether the class takes them
-  classObj.checkGradeCanBeRecorded(updates[0].grade);
-
   for (const { enrollment, goal, grade } of updates) {
     enrollment.addOrUpdateEvaluation(goal, grade);
   }
@@ -125,6 +140,18 @@ export function importGrades(classObj: Class, csvText: string): GradeImportResul
     gradesImported: updates.length,
     studentsUpdated: new Set(updates.map(update => update.enrollment)).size
   };
+}
+
+/** What a grade of the class may be, for the messages. */
+function describeValidGrades(classObj: Class): string {
+  const model = classObj.getAverageCalculationSpecification().getModel();
+  if (model === 'concepts') {
+    return 'MA, MPA or MANA';
+  }
+  if (isNumericModel(model)) {
+    return 'a number from 0 to 10';
+  }
+  return 'MA, MPA, MANA or a number from 0 to 10';
 }
 
 /** Finds the CPF column and the goal columns, refusing headers that cannot be read. */
