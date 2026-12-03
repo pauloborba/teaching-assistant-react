@@ -1,4 +1,4 @@
-import { Given, When, Then, Before, After, BeforeAll, AfterAll, setDefaultTimeout } from '@cucumber/cucumber';
+import { Given, When, Then, Before, After, BeforeAll, AfterAll, BeforeStep, AfterStep, setDefaultTimeout } from '@cucumber/cucumber';
 import { launch, Browser, Page } from 'puppeteer';
 import express from 'express';
 import { Server } from 'http';
@@ -28,6 +28,14 @@ const SEMESTER = 1;
 const DEFAULT_TOPIC = 'Engenharia de Software e Sistemas';
 const STUDENT = { name: 'Marina', cpf: '12345678901', email: 'marina@example.com' };
 const LAST_GOAL = EVALUATION_GOALS[EVALUATION_GOALS.length - 1];
+
+// The browser is visible and paced, so that a person can follow each scenario: a caption
+// tells the scenario, its step and what is done behind the screen, and each field used blinks
+const SLOW_MO = 40;                       // milliseconds added to every browser action
+const TYPING_DELAY = 60;                  // milliseconds between typed keys
+const STEP_PAUSE = 700;                   // milliseconds a step is shown before it acts
+const HIGHLIGHT_TIME = 400;               // milliseconds a field is highlighted before it is used
+const PAUSE_AFTER_SCENARIO = 1500;        // milliseconds the final screen stays visible
 
 /** The names the feature uses for the models, and the values the system uses. */
 const MODELS: Record<string, 'simple' | 'weighted' | 'concepts'> = {
@@ -71,6 +79,7 @@ let selectedModel: string | undefined;    // model chosen in the GUI by the scen
 let specificationBeforeSaving: unknown;
 let gradeFieldWasDisabled: boolean;
 let evaluationsBeforeRecording: unknown;
+let caption: { scenario: string; step: string; detail: string };
 
 const classId = (topic: string) => `${topic}-${YEAR}-${SEMESTER}`;
 const classPath = (topic: string) => `/api/classes/${encodeURIComponent(classId(topic))}`;
@@ -88,7 +97,9 @@ async function send(path: string, method = 'GET', body?: unknown) {
 
 const listen = (app: express.Express, port: number) => new Promise<Server>((resolveServer, reject) => {
   const server = app.listen(port, () => resolveServer(server));
-  server.once('error', reject);
+  server.once('error', (error: NodeJS.ErrnoException) => reject(error.code === 'EADDRINUSE'
+    ? new Error(`Port ${port} is in use: stop the development servers (npm run dev) before the acceptance tests`)
+    : error));
 });
 
 const close = (server?: Server) => new Promise<void>((done, reject) => {
@@ -99,6 +110,47 @@ const close = (server?: Server) => new Promise<void>((done, reject) => {
 
 /** Lets the server write its JSON file, which it does right after each change. */
 const flushPersistence = () => new Promise<void>(done => setImmediate(done));
+
+const pause = (milliseconds: number) => new Promise<void>(done => setTimeout(done, milliseconds));
+
+/** Shows the caption at the bottom of the page; a page that is loaded again gets it back here. */
+async function showCaption(): Promise<void> {
+  await page.evaluate(({ scenario, step, detail }) => {
+    let box = document.getElementById('acceptance-caption');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'acceptance-caption';
+      box.setAttribute('style', 'position: fixed; left: 0; right: 0; bottom: 0; z-index: 9999; pointer-events: none;'
+        + 'padding: 10px 20px; background: rgba(17, 24, 39, 0.92); color: white; font: 15px/1.4 sans-serif;');
+      document.body.appendChild(box);
+    }
+    box.replaceChildren(...[[scenario, 'opacity: 0.75; font-size: 13px'], [step, 'font-size: 18px; font-weight: 600'],
+      [detail, 'color: #fcd34d; font-size: 14px']].map(([text, style]) => {
+      const line = document.createElement('div');
+      line.setAttribute('style', style);
+      line.textContent = text;
+      return line;
+    }));
+  }, caption);
+}
+
+/** Tells, below the step, what is being done behind the screen. */
+async function showDetail(detail: string): Promise<void> {
+  caption = { ...caption, detail };
+  if (page.url().startsWith(site)) {
+    await showCaption();
+  }
+}
+
+/** Draws attention to the field about to be used. */
+async function highlight(selector: string): Promise<void> {
+  await page.$eval(selector, el => {
+    el.scrollIntoView({ block: 'center' });
+    (el as HTMLElement).style.outline = '4px solid #f59e0b';
+  });
+  await pause(HIGHLIGHT_TIME);
+  await page.$eval(selector, el => { (el as HTMLElement).style.outline = ''; });
+}
 
 /** Starts the server from the JSON file, as it starts in production. */
 async function startApi(): Promise<void> {
@@ -125,6 +177,7 @@ async function ensureClass(topic: string): Promise<void> {
   if (enrolledTopics.has(topic)) {
     return;
   }
+  await showDetail(`Behind the screen: creating the class "${topic}" with ${STUDENT.name} enrolled`);
   await send('/api/classes', 'POST', { topic, year: YEAR, semester: SEMESTER });
   await send(`${classPath(topic)}/enroll`, 'POST', { studentCPF: STUDENT.cpf });
   enrolledTopics.add(topic);
@@ -134,6 +187,7 @@ async function ensureClass(topic: string): Promise<void> {
 async function defineModel(topic: string, model: string, passing?: string, finalExam?: string, weights?: string[]) {
   const value = MODELS[model];
   assert.ok(value, `Unknown model: ${model}`);
+  await showDetail(`Behind the screen: defining the model "${model}" for the class "${topic}"`);
   // every model has both averages; 7 and 3 when the scenario does not tell them
   const body: any = {
     model: value,
@@ -154,13 +208,16 @@ async function defineModel(topic: string, model: string, passing?: string, final
  */
 async function recordGrades(topic: string, grades: { goal: string; grade: string }[]): Promise<void> {
   const model = (await storedClass(topic)).averageCalculationSpecification.model;
+  const listed = grades.map(({ goal, grade }) => `${goal} ${grade}`).join(', ');
   if (model) {
+    await showDetail(`Behind the screen: recording the grades ${listed}`);
     for (const { goal, grade } of grades) {
       const value = model === 'concepts' ? grade : Number(grade);
       await send(`${classPath(topic)}/enrollments/${STUDENT.cpf}/evaluation`, 'PUT', { goal, grade: value });
     }
     return;
   }
+  await showDetail(`Behind the screen: a class of a previous version, with no model, already has the grades ${listed}`);
   await flushPersistence();
   const data = JSON.parse(readFileSync(dataFile, 'utf8'));
   const classData = data.classes.find((c: any) => c.topic === topic && c.year === YEAR && c.semester === SEMESTER);
@@ -175,16 +232,19 @@ async function recordGrades(topic: string, grades: { goal: string; grade: string
 
 /** Opens the evaluations tab with the class selected, and waits for the table. */
 async function openEvaluations(topic: string): Promise<void> {
+  caption = { ...caption, detail: 'Opening the Evaluations tab to show the class as it is stored' };
   await page.goto(site);
+  await showCaption();
   await page.waitForSelector('[data-testid="evaluations-tab"]');
   await page.click('[data-testid="evaluations-tab"]');
   await page.waitForSelector('#classSelect');
   await page.waitForFunction(id => Array.from(document.querySelectorAll('#classSelect option'))
-    .some(o => (o as HTMLOptionElement).value === id), {}, classId(topic));
+    .some(o => (o as HTMLOptionElement).value === id), { polling: 100 }, classId(topic));
   await page.select('#classSelect', classId(topic));
   await page.waitForSelector('[data-testid="average-calculation-settings"]');
   await page.waitForFunction(name => Array.from(document.querySelectorAll('.student-name-cell'))
-    .some(cell => cell.textContent === name), {}, STUDENT.name);
+    .some(cell => cell.textContent === name), { polling: 100 }, STUDENT.name);
+  await showDetail('');
 }
 
 /** The grades (with - for none) and the average shown in the row of a student. */
@@ -203,6 +263,10 @@ const readRow = (student: string) => page.$$eval('.student-row', (rows, args) =>
 /** Waits for the row to show what is expected, then compares it, so that a failure shows both. */
 async function expectRow(student: string, grades: string[], average: string): Promise<void> {
   const expected = { grades, average };
+  // brings the row into sight, so that the person watching sees what is checked
+  await page.$$eval('.student-row', (rows, name) => rows
+    .find(r => r.querySelector('.student-name-cell')?.textContent === name)
+    ?.scrollIntoView({ block: 'center' }), student);
   const deadline = Date.now() + 5000;
   while (Date.now() < deadline) {
     if (JSON.stringify(await readRow(student)) === JSON.stringify(expected)) return;
@@ -214,9 +278,10 @@ async function expectRow(student: string, grades: string[], average: string): Pr
 /** Replaces the content of a text field the way a user does. */
 async function fill(selector: string, value: string): Promise<void> {
   await page.waitForSelector(selector);
+  await highlight(selector);
   await page.click(selector, { clickCount: 3 });
   await page.keyboard.press('Backspace');
-  await page.type(selector, value);
+  await page.type(selector, value, { delay: TYPING_DELAY });
 }
 
 /** Changes the grade of a goal through its field, waiting for the server to answer. */
@@ -225,6 +290,7 @@ async function changeGrade(student: string, goal: string, grade: string): Promis
   const isSelect = await page.$eval(selector, el => el.tagName === 'SELECT');
   const answered = page.waitForResponse(r => r.url().endsWith('/evaluation') && r.request().method() === 'PUT');
   if (isSelect) {
+    await highlight(selector);
     await page.select(selector, grade);
   } else {
     await fill(selector, grade);
@@ -236,12 +302,29 @@ async function changeGrade(student: string, goal: string, grade: string): Promis
   await answered;
 }
 
-const textOf = (selector: string) => page.$eval(selector, el => el.textContent);
+/** The text of an element, brought into sight so that the person watching reads it too. */
+const textOf = (selector: string) => page.$eval(selector, el => {
+  el.scrollIntoView({ block: 'center' });
+  return el.textContent;
+});
 
 BeforeAll({ timeout: 60000 }, async () => {
   mkdirSync('reports', { recursive: true });
   staticServer = await listen(express().use(express.static(resolve('build'))), 3004);
-  browser = await launch({ headless: true, args: process.env.PUPPETEER_NO_SANDBOX === '1' ? ['--no-sandbox'] : [] });
+  browser = await launch({
+    headless: false,
+    slowMo: SLOW_MO,
+    // the page takes the size of the maximized window, whatever the screen, so the caption is in sight
+    defaultViewport: null,
+    args: [
+      '--start-maximized',
+      // a visible window behind others must keep its pace, or waiting for the page stalls
+      '--disable-backgrounding-occluded-windows',
+      '--disable-renderer-backgrounding',
+      '--disable-background-timer-throttling',
+      ...(process.env.PUPPETEER_NO_SANDBOX === '1' ? ['--no-sandbox'] : [])
+    ]
+  });
 });
 
 AfterAll(async () => {
@@ -257,18 +340,43 @@ Before(async () => {
   specificationBeforeSaving = undefined;
   gradeFieldWasDisabled = false;
   evaluationsBeforeRecording = undefined;
+  caption = { scenario: '', step: '', detail: '' };
   directory = mkdtempSync(join(tmpdir(), 'ludi-bdd-'));
   dataFile = join(directory, 'app-data.json');
   await startApi();
   page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 900 });
+  // the system is on screen from the first step, so that the caption can be read
+  await page.goto(site);
   await send('/api/students', 'POST', STUDENT);
+});
+
+const KEYWORDS: Record<string, string> = { Context: 'Given', Action: 'When', Outcome: 'Then' };
+
+BeforeStep(async ({ pickle, pickleStep }) => {
+  const number = pickle.steps.findIndex(step => step.id === pickleStep.id) + 1;
+  caption = {
+    scenario: `Scenario: ${pickle.name} (step ${number} of ${pickle.steps.length})`,
+    step: `${KEYWORDS[pickleStep.type ?? ''] ?? ''} ${pickleStep.text}`,
+    detail: ''
+  };
+  if (page.url().startsWith(site)) {
+    await showCaption();
+    await pause(STEP_PAUSE);
+  }
+});
+
+AfterStep(async () => {
+  if (page.url().startsWith(site)) {
+    await pause(STEP_PAUSE / 2);
+  }
 });
 
 After(async function ({ pickle, result }) {
   try {
     if (page) {
-      const screenshot = await page.screenshot({ path: `reports/ludi-${pickle.id}.png`, fullPage: true });
+      await pause(PAUSE_AFTER_SCENARIO);
+      // attached to the report only, so that the runs do not pile up image files
+      const screenshot = await page.screenshot({ fullPage: true });
       await this.attach(Buffer.from(screenshot), 'image/png');
       await this.attach(`${pickle.name}: ${result?.status}`, 'text/plain');
     }
@@ -336,6 +444,7 @@ When('eu seleciono o modelo de avaliação {string}', async (model: string) => {
   actionStarted = true;
   assert.ok(MODELS[model], `Unknown model: ${model}`);
   selectedModel = MODELS[model];
+  await highlight('#averageType');
   await page.select('#averageType', selectedModel);
 });
 
@@ -362,6 +471,7 @@ When('confirmo a gravação dos dados', async () => {
   specificationBeforeSaving = (await storedClass(currentTopic)).averageCalculationSpecification;
   const answered = page.waitForResponse(r =>
     r.url().endsWith('/average-calculation-specification') && r.request().method() === 'PUT');
+  await highlight('[data-testid="save-average-calculation"]');
   await page.click('[data-testid="save-average-calculation"]');
   await answered;
   await page.waitForSelector('[data-testid="average-calculation-settings"] [role="status"], ' + SETTINGS_ERROR);
