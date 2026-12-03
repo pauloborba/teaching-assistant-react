@@ -17,7 +17,7 @@ let repository: { load: jest.Mock; save: jest.Mock };
 let app: ReturnType<typeof createApp>;
 
 beforeEach(() => {
-  const specification = AverageCalculationSpecification.forModel('simple', {
+  const specification = AverageCalculationSpecification.forModel('concepts', {
     minimumAverageToPass: 7,
     minimumAverageForFinalExam: 3
   });
@@ -41,21 +41,22 @@ const sendSpreadsheet = (content: Buffer | string, filename = 'notas.csv', url =
 
 describe('POST /api/classes/gradeImport/:classId', () => {
   it('imports the grades and answers what changed', async () => {
-    const response = await sendSpreadsheet('cpf;Requirements\n123.456.789-00;8,5');
+    const response = await sendSpreadsheet('cpf;Requirements;Design\n123.456.789-00;MA;mpa');
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ gradesImported: 1, studentsUpdated: 1 });
-    expect(robertoGrade('Requirements')).toBe(8.5);
+    expect(response.body).toEqual({ gradesImported: 2, studentsUpdated: 1 });
+    expect(robertoGrade('Requirements')).toBe('MA');
+    expect(robertoGrade('Design')).toBe('MPA');
   });
 
   it('persists the state after a successful import', async () => {
-    await sendSpreadsheet('cpf,Design\n123.456.789-00,9');
+    await sendSpreadsheet('cpf,Design\n123.456.789-00,MA');
     await new Promise(resolve => setImmediate(resolve));
     expect(repository.save).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a file that is not a .csv', async () => {
-    const response = await sendSpreadsheet('cpf,Design\n123.456.789-00,9', 'notas.xlsx');
+    const response = await sendSpreadsheet('cpf,Design\n123.456.789-00,MA', 'notas.xlsx');
 
     expect(response.status).toBe(400);
     expect(response.body.error).toContain('must be a .csv');
@@ -84,23 +85,31 @@ describe('POST /api/classes/gradeImport/:classId', () => {
   });
 
   it('refuses invalid grades and records nothing', async () => {
-    const response = await sendSpreadsheet('cpf,Design,Tests\n123.456.789-00,8,11');
+    const response = await sendSpreadsheet('cpf,Design,Tests\n123.456.789-00,MA,XYZ');
 
     expect(response.status).toBe(400);
-    expect(response.body.error).toContain('invalid grade "11"');
+    expect(response.body.error).toContain('invalid grade "XYZ"');
     expect(robertoGrade('Design')).toBeUndefined();
     expect(repository.save).not.toHaveBeenCalled();
   });
 
+  it('refuses a number in a class that grades with concepts', async () => {
+    const response = await sendSpreadsheet('cpf,Design\n123.456.789-00,8');
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toContain('does not match the average calculation model');
+    expect(robertoGrade('Design')).toBeUndefined();
+  });
+
   it('refuses a CPF that is not enrolled in the class', async () => {
-    const response = await sendSpreadsheet('cpf,Design\n390.533.447-05,8');
+    const response = await sendSpreadsheet('cpf,Design\n390.533.447-05,MA');
 
     expect(response.status).toBe(400);
     expect(response.body.error).toContain('was not found in the class');
   });
 
   it('answers 404 for an unknown class', async () => {
-    const response = await sendSpreadsheet('cpf,Design\n123.456.789-00,9', 'notas.csv', '/api/classes/gradeImport/unknown');
+    const response = await sendSpreadsheet('cpf,Design\n123.456.789-00,MA', 'notas.csv', '/api/classes/gradeImport/unknown');
 
     expect(response.status).toBe(404);
   });

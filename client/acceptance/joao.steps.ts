@@ -104,6 +104,10 @@ function csvOf(table: DataTable, delimiter: string): string {
   return table.raw().map(row => row.map(cell).join(delimiter)).join('\n') + '\n';
 }
 
+/** A concept stays as it is; a number is sent as a number. */
+const gradeValue = (grade: string) =>
+  /^\d+([.,]\d+)?$/.test(grade) ? Number(grade.replace(',', '.')) : grade;
+
 async function feedbackText(kind: 'status' | 'alert'): Promise<string> {
   const selector = '[data-testid="grade-import-feedback"]';
   await page.waitForSelector(selector);
@@ -115,11 +119,11 @@ async function feedbackText(kind: 'status' | 'alert'): Promise<string> {
 BeforeAll({ timeout: 60000 }, async () => {
   mkdirSync('reports', { recursive: true });
   staticServer = await listen(express().use(express.static(resolve('build'))), 3004);
-    const headed = process.env.HEADED === '1';
+  const headed = process.env.HEADED === '1';
   browser = await launch({
     headless: !headed,
     slowMo: headed ? 100 : 0,
-    defaultViewport: headed ? null : undefined, // com janela, a página usa o tamanho real da janela
+    defaultViewport: headed ? null : undefined, // with a window, the page uses the real window size
     args: [
       ...(headed ? ['--window-size=1280,900'] : []),
       ...(process.env.PUPPETEER_NO_SANDBOX === '1' ? ['--no-sandbox'] : [])
@@ -141,8 +145,8 @@ Before(async () => {
     repository: new JsonFileRepository(join(directory, 'app-data.json')) }), 3005);
   page = await browser.newPage();
   if (process.env.HEADED === '1') {
-    page.setDefaultTimeout(20000);   // com janela e câmera lenta, tudo demora mais
-    await page.bringToFront();       // garante que esta aba é a ativa
+    page.setDefaultTimeout(20000); // with a window and slow motion, everything takes longer
+    await page.bringToFront();     // makes sure this tab is the active one
   } else {
     page.setDefaultTimeout(8000);
     await page.setViewport({ width: 1280, height: 900 });
@@ -151,7 +155,7 @@ Before(async () => {
 After(async function ({ pickle, result }) {
   try {
     if (page) {
-      if (process.env.HEADED === '1') await new Promise(done => setTimeout(done, 1500)); // deixa ver a tela final
+      if (process.env.HEADED === '1') await new Promise(done => setTimeout(done, 1500)); // lets the final screen be seen
       const screenshot = await page.screenshot({ path: `reports/${pickle.id}.png` as const, fullPage: true });
       await this.attach(Buffer.from(screenshot), 'image/png');
       await this.attach(`${pickle.name}: ${result?.status}`, 'text/plain');
@@ -189,7 +193,7 @@ Given('a turma {string} possui o aluno {string} com CPF {string} e o aluno {stri
 Given('o aluno {string} possui a nota {string} na meta {string} da turma {string}',
   async (student: string, grade: string, goal: string, className: string) => {
     const classId = await ensureClass(className);
-    await send(`/api/classes/${classId}/enrollments/${studentCpfs.get(student)}/evaluation`, 'PUT', { goal, grade: Number(grade) });
+    await send(`/api/classes/${classId}/enrollments/${studentCpfs.get(student)}/evaluation`, 'PUT', { goal, grade: gradeValue(grade) });
   });
 
 // ---- Choosing the spreadsheet
@@ -240,6 +244,9 @@ Then('exibe uma mensagem de erro informando que a coluna {string} é obrigatóri
 Then('exibe uma mensagem de erro sobre uma ou mais notas inválidas', async () => {
   assert.match(await feedbackText('alert'), /invalid grade/);
 });
+Then('exibe uma mensagem de erro informando que a nota não corresponde ao modelo de avaliação da turma', async () => {
+  assert.match(await feedbackText('alert'), /does not match the average calculation model/);
+});
 Then('exibe uma mensagem de erro informando que a meta {string} não existe', async (goal: string) => {
   const message = await feedbackText('alert');
   assert.ok(message.includes(`The goal "${goal}" does not exist`), message);
@@ -259,15 +266,18 @@ Then('nenhuma nota da turma {string} foi alterada', async (className: string) =>
   assert.deepEqual(await evaluationsOfClass(), evaluationsBeforeImport);
 });
 Then('na linha do aluno {string} vejo a nota {string} na meta {string}', async (student: string, grade: string, goal: string) => {
-  const selector = `input[aria-label="${student} — ${goal}"]`;
-  const number = (text: string) => Number(text.replace(',', '.'));
+  const selector = `[aria-label="${student} — ${goal}"]`;
   try {
     await page.waitForFunction((selector, expected) => {
-      const input = document.querySelector(selector) as HTMLInputElement | null;
-      return !!input && input.value !== '' && Number(input.value.replace(',', '.')) === Number(expected.replace(',', '.'));
+      const field = document.querySelector(selector) as HTMLInputElement | HTMLSelectElement | null;
+      if (!field || field.value === '') return false;
+      const isNumber = /^\d+([.,]\d+)?$/.test(expected);
+      return isNumber
+        ? Number(field.value.replace(',', '.')) === Number(expected.replace(',', '.'))
+        : field.value === expected;
     }, { timeout: 5000 }, selector, grade);
   } catch {
     const shown = await page.$eval(selector, el => (el as HTMLInputElement).value).catch(() => 'campo não encontrado');
-    assert.fail(`Esperava ${number(grade)} em ${student} / ${goal}, mas a tela mostra "${shown}"`);
+    assert.fail(`Esperava "${grade}" em ${student} / ${goal}, mas a tela mostra "${shown}"`);
   }
 });
