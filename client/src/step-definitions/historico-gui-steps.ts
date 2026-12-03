@@ -8,13 +8,7 @@ import { launch, type Browser, type Page } from 'puppeteer';
 import { Notificacao } from '../../../server/src/models/Notificacao';
 import type { HistoricoNotificacoes } from '../../../server/src/models/HistoricoNotificacoes';
 
-// Os hooks usam estes nomes para isolar a preparação dos quatro cenários de histórico.
-const nomesDosCenarios = new Set([
-  'Visualização do histórico de notificações',
-  'Visualização dos detalhes históricos de uma notificação',
-  'Visualização de uma falha no próprio histórico',
-  'Filtragem do próprio histórico por disciplina e turma'
-]);
+const tags = '@historico-notificacoes-gui';
 
 let pasta: string | undefined;
 let servidor: Server | undefined;
@@ -25,9 +19,7 @@ let origemDaApi: string;
 let idSelecionado: number | undefined;
 
 /** Abre o Chrome e uma API isolada que recebe os dados de cada cenário. */
-Before({ timeout: 30_000 }, async function ({ pickle }) {
-  if (!nomesDosCenarios.has(pickle.name)) return;
-
+Before({ tags, timeout: 30_000 }, async function () {
   const pastaDeTeste = mkdtempSync(join(tmpdir(), 'ta-historico-gui-'));
   pasta = pastaDeTeste;
   const diretorioAnterior = process.cwd();
@@ -83,9 +75,7 @@ Before({ timeout: 30_000 }, async function ({ pickle }) {
 });
 
 /** Fecha o navegador e a API e descarta o estado usado pelo cenário. */
-After({ timeout: 30_000 }, async ({ pickle }) => {
-  if (!nomesDosCenarios.has(pickle.name)) return;
-
+After({ tags, timeout: 30_000 }, async () => {
   try {
     await navegador?.close();
   } finally {
