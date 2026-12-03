@@ -4,10 +4,10 @@ Este documento descreve como criar e executar testes unitários do servidor usan
 
 ## Pré-requisitos
 
-Certifique-se de que as dependências estão instaladas:
+Instale as dependências uma única vez, na raiz do repositório (npm workspaces):
 
 ```bash
-npm install
+npm ci
 ```
 
 ## Estrutura dos Testes

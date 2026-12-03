@@ -10,7 +10,9 @@ data in memory and persists it in a JSON file.
 
 ## Requirements
 
-- **Node.js 18.14 or later** (20, 22 and 24 also work) and **npm 9 or later**.
+- **Validated environment:** Node.js 26.12.1 and npm 11.20.0 (Windows/Cygwin,
+  Chrome 158). Other versions have not been validated against this lockfile.
+  Cucumber 12.9.0 emits a Node compatibility warning but passed both scenarios.
   Check with `node --version` and `npm --version`; get it from
   [nodejs.org](https://nodejs.org).
 - **Git**, to clone the repository.
@@ -19,15 +21,18 @@ data in memory and persists it in a JSON file.
 
 ## Installing
 
+Clone the submitted repository and check out the submitted branch. From its root:
+
 ```bash
-git clone https://github.com/pauloborba/teaching-assistant-react.git
-cd teaching-assistant-react
-npm install
+npm ci
 ```
 
 The root package declares the client and the server as npm
 [workspaces](https://docs.npmjs.com/cli/using-npm/workspaces), so this single
-command installs the dependencies of both. `./install-deps.sh` does the same.
+command installs the dependencies of both using the root `package-lock.json`.
+`npm run setup` and `./install-deps.sh` do the same. Do not install the two
+workspaces separately or regenerate the lockfile for a normal checkout.
+See [Testing and reproducibility](TESTING.md) for browser/cache troubleshooting.
 
 ## Running locally
 
@@ -46,11 +51,10 @@ Open http://localhost:3004 and use the three tabs: **Students** (register, edit
 and remove students, filtering by class), **Classes** (create classes and enroll
 students) and **Evaluations** (grade each learning goal with MANA, MPA or MA).
 
-The **Classes** tab also provides **Class Correlations**. Select classes as the
-data set, then select two different variables—such as Requirements and Overall
-average—to measure their relationship across the selected students. The result
-uses Pearson's correlation coefficient and includes a plain-language
-interpretation.
+The Students tab also imports CSV/XLSX spreadsheets, optionally enrolling
+students in the selected class. The Classes tab provides performance reports
+(tables, bar/pie charts and filters), comparison of class metrics, and class
+correlations using Pearson's coefficient on aggregated class results.
 
 To start only one of them, run `npm run server` or `npm run client`. In VS Code,
 "Run and Debug" → "Launch Full Stack" starts both with the debugger attached.
@@ -63,8 +67,7 @@ in `server/.env.example`. Change them there if those ports are taken.
 
 The server keeps the students and classes in memory and writes them to
 `server/data/app-data.json` after every change, reloading that file when it
-starts. The file in the repository holds example data; delete its content (or
-the file) to start empty.
+starts. The file in the repository holds example data; use a separate disposable data directory for tests (see [TESTING.md](TESTING.md)).
 
 A file written by a version of the project older than this one is still read
 in full: the fields that were named in Portuguese
@@ -84,44 +87,23 @@ npm run test:client   # client only: components and services (Jest + Testing Lib
 Coverage report for the server: `npm run test:coverage --prefix server`, then
 open `server/coverage/index.html`.
 
-The acceptance tests are separate, because they exercise the running system
-through its interface and through its API with Cucumber and Puppeteer. Start the
-application first, and then, in another terminal:
+The acceptance tests are separate. See [TESTING.md](TESTING.md) for the complete
+341-case regression procedure, exact commands, port requirements and isolation
+rules. The report has 47 cases (27 GUI, 16 service, 4 E2E); the group integration
+scenario also exercises CSV/XLSX import, evaluations, all report views and
+filters, comparison and correlation against a real isolated application.
 
-```bash
-npm run dev           # terminal 1: client and server running
-npm run test:cucumber # terminal 2: the acceptance tests
-```
+Run `npm run test:report` or `npm run test:group:integration` after preparing the
+server and dedicated E2E build. All Cypress runs require the development client
+on port 3004 for the shared baseUrl check. The report and group integration
+suites do not need the development API; keep port 3006 free. Comparison, sheet
+import and standalone student Cucumber tests require a disposable API on 3005;
+correlation starts its own API on that port. Do not use real academic data.
 
-`client/CUCUMBER_TESTING.md` and `server/JEST_TESTING.md` describe how to write
-new tests of each kind.
-
-### Correlation tests
-
-For the visual tests, start the client in one terminal:
-
-```bash
-npm start --prefix client
-```
-
-Run all correlation tests in another terminal:
-
-```bash
-npm run test:correlation
-```
-
-To run only the visual tests with a visible browser:
-
-```bash
-npm run test:correlation:gui -- --headed
-```
-
-The visual scenarios pause for 500 ms after each step. Adjust the `cy.wait(500)`
-in the GUI step-definition files under `cypress/e2e/` to change the delay.
-
-The tests start an isolated API server for each scenario, so they do not
-modify `server/data/app-data.json`. Run only the API tests with
-`npm run test:correlation-api`; they do not require the client to be running.
+Detailed report guides: [GUI](client/REPORT_GUI_TESTING.md),
+[service](server/REPORT_SERVICE_TESTING.md), [E2E](client/REPORT_E2E_TESTING.md).
+The standalone [Cucumber guide](client/CUCUMBER_TESTING.md) and
+[server Jest guide](server/JEST_TESTING.md) describe their respective suites.
 
 ## Deploying for free on Render
 
@@ -129,15 +111,18 @@ modify `server/data/app-data.json`. Run only the API tests with
 card needed to start, which makes it a practical target for course projects. You
 need a Render account and your own fork of this repository on GitHub.
 
+The commands below use the root workspace lockfile. Deployment itself has not
+been validated in the local regression.
+
 **1. The server, as a Web Service.** In the Render dashboard, *New* → *Web
 Service*, connect your fork, and set:
 
 | Field           | Value                    |
 | --------------- | ------------------------ |
-| Root Directory  | `server`                 |
+| Root Directory  | Repository root (leave blank) |
 | Runtime         | `Node`                   |
-| Build Command   | `npm install && npm run build` |
-| Start Command   | `npm start`              |
+| Build Command   | `npm ci && npm run build --workspace server` |
+| Start Command   | `npm start --workspace server` |
 | Instance Type   | `Free`                   |
 
 Render assigns the port through the `PORT` variable, which the server reads, so
@@ -149,9 +134,9 @@ set:
 
 | Field             | Value                                      |
 | ----------------- | ------------------------------------------ |
-| Root Directory    | `client`                                   |
-| Build Command     | `npm install && npm run build`             |
-| Publish Directory | `build`                                    |
+| Root Directory    | Repository root (leave blank) |
+| Build Command     | `npm ci && npm run build --workspace client` |
+| Publish Directory | `client/build` |
 | Environment Variable | `REACT_APP_API_URL` = the server address above |
 
 `REACT_APP_API_URL` is read when the client is built, so after changing it you
@@ -212,7 +197,7 @@ their own dependencies.
 
 ## The API
 
-All payloads are JSON. CPFs are accepted formatted or as plain digits, and are
+Payloads are JSON except the multipart spreadsheet upload. CPFs are accepted formatted or as plain digits, and are
 always returned formatted as `000.000.000-00`. A class is identified by
 `topic-year-semester` (its `id`).
 
@@ -222,6 +207,7 @@ always returned formatted as `000.000.000-00`. A class is identified by
 | -------- | ----------------------- | --------------------------------------------- |
 | `GET`    | `/api/students`         | Every registered student                      |
 | `POST`   | `/api/students`         | Registers a student (`name`, `cpf`, `email`)  |
+| `POST`   | `/api/students/import` | CSV/XLSX multipart `file`, optional `classId` |
 | `GET`    | `/api/students/:cpf`    | One student                                   |
 | `PUT`    | `/api/students/:cpf`    | Updates `name` and `email`                    |
 | `DELETE` | `/api/students/:cpf`    | Removes a student                             |
@@ -234,7 +220,9 @@ always returned formatted as `000.000.000-00`. A class is identified by
 | `POST`   | `/api/classes`                | Creates a class (`topic`, `semester`, `year`)   |
 | `PUT`    | `/api/classes/:id`            | Updates `topic`, `semester` and `year`          |
 | `DELETE` | `/api/classes/:id`            | Removes a class                                 |
-| `GET`    | `/api/classes/:id/report`     | Statistics report (not implemented yet)         |
+| `GET`    | `/api/classes/:id/report`     | Class performance statistics (400 without grades, 404 if not found) |
+| `POST`   | `/api/classes/comparison` | Compare selected class metrics |
+| `POST`   | `/api/classes/correlation` | Correlate selected variables across classes |
 | `POST`   | `/api/classes/gradeImport/:id`| Grade import (not implemented yet, answers 501) |
 
 ### Enrollments and evaluations

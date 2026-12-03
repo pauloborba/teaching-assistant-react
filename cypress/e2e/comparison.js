@@ -1,6 +1,6 @@
 import { Before, After, Given, When, Then } from '@badeball/cypress-cucumber-preprocessor';
 
-const COMMAND_DELAY_MS = 800;
+const COMMAND_DELAY_MS = 1000;
 const SLOWED_COMMANDS = ['visit', 'click', 'select', 'type', 'clear', 'trigger'];
 
 if (!Cypress._comparisonCommandDelayRegistered) {

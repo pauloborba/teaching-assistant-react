@@ -34,7 +34,7 @@ export interface ReportData {
   approvedFinalCount: number;
   notApprovedCount: number;
   evaluationPerformance: EvaluationPerformance[];
-  students: StudentEntry[]; 
+  students: StudentEntry[];
   generatedAt: Date;
   failedByGradeCount?: number;
   failedByAbsenceCount?: number;
@@ -46,11 +46,11 @@ export interface IReportGenerator {
 }
 
 /**
- * Statistics report of a class. Placeholder: only the class identification
- * is filled in; the statistics are not implemented yet.
+ * Statistics report of a class, shared by the individual report and comparison.
+ * Generating statistics does not modify the class or its enrollments.
  */
 export class Report implements IReportGenerator {
-  private classObj: Class;
+  private readonly classObj: Class;
 
   constructor(classObj: Class) {
     this.classObj = classObj;
@@ -96,18 +96,7 @@ export class Report implements IReportGenerator {
       return this.round(avgBeforeFinal);
     }
 
-    const evaluations = enrollment.getEvaluations();
-    if (evaluations.length === 0) {
-      return 0;
-    }
-
-    const gradesByGoal = new Map<string, Grade>();
-    for (const evaluation of evaluations) {
-      gradesByGoal.set(evaluation.getGoal(), evaluation.getGrade());
-    }
-
-    const spec = this.classObj.getAverageCalculationSpecification();
-    return this.round(spec.calculateAverage(gradesByGoal));
+    return this.calculatePreFinalAverage(enrollment);
   }
 
   private calculateClassAverage(): number {
@@ -123,11 +112,6 @@ export class Report implements IReportGenerator {
     return this.round(total / evaluated.length);
   }
 
-  private isStudentApproved(enrollment: Enrollment): boolean {
-    const status = this.resolveStudentStatus(enrollment);
-    return status === 'APPROVED' || status === 'APPROVED_FINAL';
-  }
-
   private calculateApprovalStats(): { approved: number; inFinal: number; approvedFinal: number; notApproved: number } {
     let approved = 0;
     let inFinal = 0;
@@ -135,7 +119,7 @@ export class Report implements IReportGenerator {
     let notApproved = 0;
 
     for (const enrollment of this.classObj.getEnrollments()) {
-      if (!this.hasEvaluations(enrollment) && !enrollment.getFailedByAbsence()) {
+      if (!this.hasAcademicResult(enrollment)) {
         continue;
       }
 
@@ -197,29 +181,34 @@ export class Report implements IReportGenerator {
   }
 
   private getStudentReports(): StudentEntry[] {
-    return this.classObj.getEnrollments().map((enrollment) => {
-      const student = enrollment.getStudent();
-      return {
-        studentId: student.getCPF(),
-        name: student.getName(),
-        finalGrade: this.calculateStudentAverage(enrollment),
-        status: this.resolveStudentStatus(enrollment)
-      };
-    });
+    return this.classObj.getEnrollments()
+      .filter((enrollment) => this.hasAcademicResult(enrollment))
+      .map((enrollment) => {
+        const student = enrollment.getStudent();
+        return {
+          studentId: student.getCPF(),
+          name: student.getName(),
+          finalGrade: this.calculateStudentAverage(enrollment),
+          status: this.resolveStudentStatus(enrollment)
+        };
+      });
   }
 
   public toJSON(): ReportData {
     return this.generate();
   }
 
-  // ===================
-  // MÉTODOS AUXILIARES
-  // ===================
+  // Helper methods
 
   private getEvaluatedEnrollments(): Enrollment[] {
     return this.classObj
       .getEnrollments()
       .filter((enrollment) => this.hasEvaluations(enrollment));
+  }
+
+  /** A result exists when grades are available or attendance has failed. */
+  private hasAcademicResult(enrollment: Enrollment): boolean {
+    return this.hasEvaluations(enrollment) || enrollment.getFailedByAbsence();
   }
 
   private hasEvaluations(enrollment: Enrollment): boolean {
@@ -246,7 +235,6 @@ export class Report implements IReportGenerator {
     if (avgBeforeFinal >= 3.0 && avgAfterFinal !== null && avgAfterFinal >= 5.0) {
       return 'APPROVED_FINAL';
     }
-    
     if (avgBeforeFinal >= 3.0 && avgAfterFinal === null) {
       return 'IN_FINAL';
     }
@@ -270,27 +258,33 @@ export class Report implements IReportGenerator {
     );
   }
 
-  private calculateFailureBreakdown(): { failedByGrade: number; failedByAbsence: number } {
+  private calculateFailureBreakdown(): {
+    failedByGrade: number;
+    failedByAbsence: number
+  } {
     let failedByGrade = 0;
     let failedByAbsence = 0;
 
     for (const enrollment of this.classObj.getEnrollments()) {
       if (enrollment.getFailedByAbsence()) {
         failedByAbsence++;
-      } else if (this.hasEvaluations(enrollment) && !this.isStudentApproved(enrollment)) {
+      } else if (
+        this.hasEvaluations(enrollment) &&
+        this.resolveStudentStatus(enrollment) === 'FAILED'
+      ) {
         failedByGrade++;
       }
     }
 
     return { failedByGrade, failedByAbsence };
   }
-
+  
   private gradeToPoints(grade: Grade): number {
-    if (grade === 'MA') return 10;
-    if (grade === 'MPA') return 7;
-    return 0; // 'MANA'
+    return this.classObj
+      .getAverageCalculationSpecification()
+      .getGradeWeight(grade);
   }
-
+  
   private round(value: number): number {
     return Math.round(value * 100) / 100;
   }

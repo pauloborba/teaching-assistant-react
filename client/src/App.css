@@ -696,6 +696,10 @@ tbody tr:last-child td {
   color: #059669;
 }
 
+.classes-list table td:last-child {
+  white-space: nowrap;
+}
+
 /* Modern Enrollment Panel */
 .enrollment-overlay {
   position: fixed;

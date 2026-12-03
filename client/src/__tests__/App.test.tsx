@@ -33,7 +33,10 @@ describe('App', () => {
     expect(screen.getByTestId('classes-tab')).toBeInTheDocument();
     expect(await screen.findByTestId('student-row-123.456.789-01')).toBeInTheDocument();
     expect(screen.getByTestId('student-row-987.654.321-00')).toBeInTheDocument();
-    expect(screen.getByTestId('student-form')).toBeInTheDocument();
+    expect(
+        screen.getByRole('heading', { name: 'Add New Student' })
+        .closest('form')
+      ).toBeInTheDocument();
   });
 
   test('offers the classes as a filter and shows only the enrolled students of the selected class', async () => {
@@ -47,7 +50,13 @@ describe('App', () => {
     await user.selectOptions(filter, 'Software Engineering-2025-1');
     expect(screen.getByTestId('student-row-123.456.789-01')).toBeInTheDocument();
     expect(screen.queryByTestId('student-row-987.654.321-00')).not.toBeInTheDocument();
-    expect(screen.getByText(/Auto-enrollment/).parentElement).toHaveTextContent('Software Engineering (2025/1)');
+    const studentForm = screen
+      .getByRole('heading', { name: 'Add New Student' })
+      .closest('form')!;
+
+    expect(
+      within(studentForm).getByText(/Auto-enrollment/).parentElement
+    ).toHaveTextContent('Software Engineering (2025/1)');
     await user.selectOptions(filter, '');
     expect(screen.getByTestId('student-row-987.654.321-00')).toBeInTheDocument();
   });

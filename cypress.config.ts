@@ -94,11 +94,20 @@ export default defineConfig({
     supportFile: false,
     async setupNodeEvents(on, config) {
       await addCucumberPreprocessorPlugin(on, config);
+      // Report fixtures are loaded lazily, so the other specs do not need a server build.
+      const reportTasks = require('./cypress/support/report-node.cjs');
       on('task', {
         startTestApi,
-        stopTestApi
+        stopTestApi,
+        ...reportTasks
       });
-      on('after:run', stopTestApi);
+      on('after:run', async () => {
+        try {
+          await stopTestApi();
+        } finally {
+          await reportTasks['report:stop']();
+        }
+      });
       on(
         'file:preprocessor',
         createBundler({
