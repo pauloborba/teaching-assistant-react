@@ -54,7 +54,8 @@ export const ImportGradeComponent: React.FC<ImportGradeComponentProps> = (
       <h4>Import grades from a spreadsheet</h4>
       <p className="import-grade-help">
         A .csv file whose first line names the columns: cpf and one column per goal
-        (for example Requirements and Design). An empty cell keeps the current grade.
+        (for example Requirements and Design). Each cell holds a grade: MA, MPA or MANA
+        (or a number from 0 to 10, in a class with a numeric model). An empty cell keeps the current grade.
       </p>
       <div className="import-grade-controls">
         <input

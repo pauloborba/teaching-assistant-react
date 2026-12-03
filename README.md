@@ -271,7 +271,8 @@ pending; component and persistence test results are separate evidence.
 
 On the **Evaluations** tab, choose a class, select a `.csv` file and click **Fill table**.
 The first line names the columns: `cpf` and one column per goal (`Requirements`, `Design`, ...).
-An empty cell keeps the current grade, `7,5` and `7.5` are both accepted, and the delimiter
+Each cell holds a grade of the class model: MA, MPA or MANA (in any case), or a number
+from 0 to 10 in a class with a numeric model. An empty cell keeps the current grade. The delimiter
 may be `,` or `;`. The import is all or nothing and the limit is 1 MB.
 
 ```bash
