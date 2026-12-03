@@ -10,9 +10,8 @@ import { createApp } from '../../server/src/app';
 import { StudentSet } from '../../server/src/models/StudentSet';
 import { Classes } from '../../server/src/models/Classes';
 import { JsonFileRepository } from '../../server/src/persistence/JsonFileRepository';
-import { AverageCalculationSpecification, DEFAULT_AVERAGE_CALCULATION_SPECIFICATION } from '../../server/src/models/AverageCalculationSpecification';
 import { EVALUATION_GOALS, GRADES } from '../src/types/Evaluation';
-import { AverageCalculationModel } from '../src/types/AverageCalculationSpecification';
+import { initialData, modelPattern, thresholdsPattern, weightsPattern, rowPattern, MODELS, quotedValues } from './fernando.fixtures';
 
 setDefaultTimeout(15000);
 let browser: Browser;
@@ -28,33 +27,17 @@ const site = `http://localhost:${sitePort}`;
 const classId = 'ESS-2026-1';
 const classPath = `/api/classes/${classId}`;
 const goals = [...EVALUATION_GOALS];
-const modelPattern = /^a turma está configurada com o tipo de média "([^"]+)"$/;
-const thresholdsPattern = /^o limiar de aprovação é "([^"]+)" e o limiar para a final é "([^"]+)"$/;
-const weightsPattern = /^os pesos são (.+) nas metas (.+?)\s*,?\s*respectivamente$/;
-const rowPattern = /^na linha da aluna "([^"]+)" vejo (as notas|os conceitos) (.+) nas metas (.+?)\s*,?\s*respectivamente e média "([^"]+)"$/;
-
-// Names used by the feature, mapped to the values of the site's model selector.
-const MODELS: Record<string, AverageCalculationModel> = {
-  'Numeric without weights': 'simple',
-  'Numeric with weights': 'weighted',
-  Concepts: 'concepts',
-  'média simples': 'simple'
-};
-
 const COLORS: Record<string, { status: string; rgb: string }> = {
   verde: { status: 'approved', rgb: 'rgb(74, 222, 128)' },
   amarelo: { status: 'final', rgb: 'rgb(250, 204, 21)' },
   vermelho: { status: 'failed', rgb: 'rgb(248, 113, 113)' }
 };
 
-const quotedValues = (text: string): string[] =>
-  Array.from(text.matchAll(/"([^"]+)"/g), match => match[1]);
-
 // Compare numeric values, not how many decimal places the professor typed.
 function gradeValue(text: string): number | string {
   if (text === '' || text === '-') return '-';
   if ((GRADES as readonly string[]).includes(text)) return text;
-  const value = Number(text.replace(',', '.'));
+  const value = Number(text);
   assert.ok(Number.isFinite(value), `Invalid numeric grade in the scenario or DOM: ${text}`);
   return value;
 }
@@ -86,7 +69,7 @@ async function expectRow(student: string, grades: string[], average: string) {
       .find(row => row.querySelector('.student-name-cell')?.textContent === student);
     if (!row) return false;
     const normalize = (text: string) => text === '' || text === '-' ? '-'
-      : ['MA', 'MPA', 'MANA'].includes(text) ? text : Number(text.replace(',', '.'));
+      : ['MA', 'MPA', 'MANA'].includes(text) ? text : Number(text);
     const fields = goals.map(goal => row.querySelector(`[aria-label="${student} — ${goal}"]`) as HTMLInputElement | HTMLSelectElement | null);
     const averageCell = row.querySelector('[data-testid="numeric-average"]');
     if (fields.some(field => !field) || !averageCell) return false;
@@ -96,57 +79,6 @@ async function expectRow(student: string, grades: string[], average: string) {
     }) === JSON.stringify(expected);
   }, {}, student, goals, expected);
   assert.deepEqual(await readRow(student), expected);
-}
-
-// Prepare only Context steps. Expected averages and colors are never seeded:
-// the application must calculate them after loading the temporary file.
-function initialData(steps: readonly { text: string; type?: string }[]) {
-  const context = steps.filter(step => step.type === 'Context').map(step => step.text);
-  const match = (pattern: RegExp) => context.map(text => text.match(pattern)).find(result => result !== null);
-  const modelMatch = match(modelPattern) ?? match(/^a opção "([^"]+)" está selecionada$/);
-  const thresholdsMatch = match(thresholdsPattern);
-  const weightsMatch = match(weightsPattern);
-  const rowMatch = match(rowPattern);
-  let specification = DEFAULT_AVERAGE_CALCULATION_SPECIFICATION;
-  let model: AverageCalculationModel | undefined;
-
-  if (modelMatch) {
-    assert.ok(Object.prototype.hasOwnProperty.call(MODELS, modelMatch[1]), `Unknown model: ${modelMatch[1]}`);
-    model = MODELS[modelMatch[1]];
-    const weights = weightsMatch ? quotedValues(weightsMatch[1]) : ['1', '1', '1', '1', '1', '5'];
-    if (weightsMatch) {
-      assert.equal(weights.length, goals.length);
-      assert.deepEqual(quotedValues(weightsMatch[2]), goals);
-    }
-    specification = AverageCalculationSpecification.forModel(model, {
-      minimumAverageToPass: Number(thresholdsMatch?.[1] ?? 7),
-      minimumAverageForFinalExam: Number(thresholdsMatch?.[2] ?? 3),
-      ...(model === 'weighted' && {
-        goalWeights: Object.fromEntries(goals.map((goal, index) => [goal, Number(weights[index])]))
-      })
-    });
-  }
-
-  const evaluations: { goal: string; grade: string | number }[] = [];
-  if (rowMatch) {
-    assert.equal(rowMatch[1], 'Marina');
-    assert.equal(rowMatch[2], model === 'concepts' ? 'os conceitos' : 'as notas');
-    const grades = quotedValues(rowMatch[3]);
-    assert.equal(grades.length, goals.length);
-    assert.deepEqual(quotedValues(rowMatch[4]), goals);
-    grades.forEach((grade, index) => {
-      if (grade !== '-') evaluations.push({ goal: goals[index], grade: model === 'concepts' ? grade : Number(grade) });
-    });
-  }
-
-  return {
-    students: [{ name: 'Marina', cpf: '12345678901', email: 'marina@example.com' }],
-    classes: [{
-      topic: 'ESS', year: 2026, semester: 1,
-      averageCalculationSpecification: specification.toJSON(),
-      enrollments: [{ studentCPF: '12345678901', evaluations }]
-    }]
-  };
 }
 
 async function send(path: string, method = 'GET', body?: unknown) {
