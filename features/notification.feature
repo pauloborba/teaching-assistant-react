@@ -1,6 +1,6 @@
 Feature: Notificação de alocação de monitor e aluno
 
-  Como aluno ou monitor de um grupo do SGM
+  Como aluno ou monitor de um grupo do Teaching Assistant
   Eu quero ser notificado sempre que a composição do meu grupo mudar
   Para que eu saiba quem são os participantes atuais do grupo sem precisar checar manualmente
 
