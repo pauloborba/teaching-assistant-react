@@ -7,6 +7,7 @@ import StudentsTab from './components/StudentsTab';
 import Evaluations from './components/Evaluations';
 import Classes from './components/Classes';
 import './App.css';
+import './components/Report.css';
 
 type TabType = 'students' | 'evaluations' | 'classes';
 
@@ -77,6 +78,11 @@ const App: React.FC = () => {
     setSelectedClass(null); // Clear selection if deleted class was selected
   };
 
+  const handleSheetSetChanged = () => {
+    loadStudents();
+    loadClasses();
+  }
+
   return (
     <div className="App">
       <header className="App-header">
@@ -86,7 +92,7 @@ const App: React.FC = () => {
 
       <main className="App-main">
         {error && (
-          <div className="error-message">
+          <div className="error-message" role="alert" data-testid="error-message">
             <strong>Error:</strong> {error}
           </div>
         )}
@@ -120,6 +126,7 @@ const App: React.FC = () => {
               onStudentUpdated={handleStudentUpdated}
               onStudentDeleted={handleStudentSetChanged}
               onError={setError}
+              onSheetAdded={handleSheetSetChanged}
               loading={loading}
             />
           )}

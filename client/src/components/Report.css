@@ -1,0 +1,421 @@
+/* Report modal (copy of the enrollment modal styles, so each can change on its own) */
+.report-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.report-modal {
+  background-color: white;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 800px;
+  max-height: 90vh;
+  max-height: 90dvh;
+  min-width: 0;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+}
+
+.report-modal-header {
+  padding: 1.5rem;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.report-modal-header h3 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.report-modal .report-close-btn {
+  background-color: transparent;
+  min-width: 0;
+  flex: 0 0 40px;
+  padding: 0;
+  border: none;
+  color: white;
+  font-size: 2rem;
+  cursor: pointer;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s;
+}
+
+.report-modal .report-close-btn:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.report-modal-content {
+  padding: 1.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.report-modal-content > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.report-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0;
+  color: #374151;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.report-summary p {
+  flex: 1 1 12rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background-color: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.report-distribution-note {
+  color: #92400e;
+  background-color: #fffbeb;
+  padding: 0.75rem;
+  border-radius: 6px;
+  margin: 0 0 1rem;
+}
+
+.report-section-title {
+  margin: 0 0 1rem 0;
+  color: #374151;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.report-table-container {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.report-table-container th,
+.report-table-container td {
+  overflow-wrap: anywhere;
+}
+
+.report-loading {
+  color: #6b7280;
+  font-style: italic;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+  background-color: #f9fafb;
+  border-radius: 6px;
+}
+
+.report-footer {
+  flex-shrink: 0;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #e5e7eb;
+  color: #6b7280;
+  font-size: 0.875rem;
+  text-align: right;
+}
+
+/* Table with grouped header (Performance by Goal) */
+.report-group-header {
+  text-align: center;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.report-center {
+  text-align: center;
+}
+
+.report-empty {
+  color: #6b7280;
+  font-style: italic;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+  background-color: #f9fafb;
+  border-radius: 6px;
+}
+
+/* Class average: first row of the students table, regardless of filter */
+.report-average-row td {
+  background-color: #e8eefc;
+  border-bottom: 2px solid #c7d2fe;
+  font-weight: 600;
+  color: #334155;
+}
+
+/* Filter bar of the students table */
+.report-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  background-color: #f8fafc;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+}
+
+.report-filter label {
+  font-weight: 500;
+  color: #374151;
+}
+
+.report-filter-select,
+.report-filter-input {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 1rem;
+  background-color: white;
+}
+
+.report-filter-select {
+  min-width: 0;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.report-filter-input {
+  width: 6rem;
+}
+
+.report-filter-select:focus,
+.report-filter-input:focus {
+  outline: 2px solid #667eea;
+  outline-offset: 2px;
+  border-color: #667eea;
+}
+
+.report-filter-count {
+  margin-left: auto;
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+/* Section header with the view switcher (table / bar chart / pie chart) */
+.report-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.report-section-header .report-section-title {
+  margin: 0;
+}
+
+.report-view-toggle {
+  display: inline-flex;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.report-modal .report-view-btn {
+  min-width: 0;
+  padding: 0.4rem 0.9rem;
+  border: none;
+  background-color: white;
+  color: #374151;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.report-view-btn + .report-view-btn {
+  border-left: 1px solid #d1d5db;
+}
+
+.report-modal .report-view-btn:hover:not(:disabled) {
+  background-color: #f3f4f6;
+}
+
+.report-modal .report-view-btn.active,
+.report-modal .report-view-btn.active:hover:not(:disabled) {
+  background-color: #667eea;
+  color: white;
+}
+
+/* Charts */
+.report-chart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+.report-chart-svg {
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+}
+
+.report-chart-svg.pie {
+  max-width: 260px;
+}
+
+.report-chart-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: #374151;
+}
+
+.report-chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.report-chart-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* Update report button in table */
+.report-btn {
+  background-color: #ed8936;
+  color: white;
+  border: none;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-left: 0.5rem;
+  transition: background-color 0.2s;
+  min-width: auto;
+}
+
+.report-btn:hover {
+  background-color: #dd6b20;
+}
+
+/* Invalid threshold and individual academic statuses */
+.report-filter-input[aria-invalid="true"] {
+  border-color: #b91c1c;
+}
+
+.report-filter-error {
+  color: #b91c1c;
+  font-size: 0.875rem;
+  margin: 0 0 1rem;
+}
+
+.report-student-status {
+  font-weight: 600;
+}
+
+.report-student-status[data-status="APPROVED"] { color: #047857; }
+.report-student-status[data-status="IN_FINAL"] { color: #92400e; }
+.report-student-status[data-status="APPROVED_FINAL"] { color: #1d4ed8; }
+.report-student-status[data-status="FAILED"] { color: #b91c1c; }
+
+/* Keyboard focus and narrow-screen layout, scoped to the report. */
+.report-modal :focus-visible,
+.report-btn:focus-visible {
+  outline: 2px solid #3730a3;
+  outline-offset: 2px;
+}
+
+.report-modal .report-close-btn:focus-visible {
+  outline-color: white;
+}
+
+.report-modal .report-view-btn:focus-visible,
+.report-modal .report-table-container:focus-visible,
+.report-modal .report-modal-content:focus-visible {
+  outline-offset: -2px;
+}
+
+.report-modal .report-view-btn.active:focus-visible {
+  outline-color: #111827;
+}
+
+@media (max-width: 600px), (max-height: 480px) {
+  .report-modal {
+    width: calc(100% - 1rem);
+    max-height: calc(100vh - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .report-modal-header,
+  .report-modal-content,
+  .report-footer {
+    padding: 0.75rem;
+  }
+
+  .report-modal-header h3 {
+    font-size: 1.05rem;
+  }
+
+  .report-summary p {
+    flex-basis: 100%;
+  }
+
+  .report-view-toggle {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .report-modal .report-view-btn {
+    flex: 1 1 auto;
+    padding: 0.5rem;
+  }
+
+  .report-filter {
+    padding: 0.75rem;
+  }
+
+  .report-filter-select {
+    flex: 1 1 10rem;
+  }
+
+  .report-filter-count {
+    margin-left: 0;
+  }
+
+  .report-table-container th,
+  .report-table-container td {
+    padding: 0.5rem;
+  }
+}

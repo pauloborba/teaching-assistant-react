@@ -1,5 +1,6 @@
 import { classService } from '../services/ClassService';
 import { enrollmentService } from '../services/EnrollmentService';
+import { ReportData } from '../types/Report';
 
 /** Records the HTTP contract each service method relies on. */
 describe('ClassService and EnrollmentService', () => {
@@ -46,9 +47,34 @@ describe('ClassService and EnrollmentService', () => {
   });
 
   test('getClassReport GETs /api/classes/:id/report', async () => {
-    respond(200, { classId: 'SE-2025-1' });
-    await expect(classService.getClassReport('SE-2025-1')).resolves.toEqual({ classId: 'SE-2025-1' });
+    const report: ReportData = {
+      classId: 'SE-2025-1', topic: 'SE', semester: 1, year: 2025,
+      totalEnrolled: 1, studentsAverage: 8,
+      approvedCount: 1, inFinalCount: 0, approvedFinalCount: 0, notApprovedCount: 0,
+      evaluationPerformance: [],
+      students: [{ studentId: '90000000001', name: 'Ana', finalGrade: 8, status: 'APPROVED' }],
+      generatedAt: '2026-11-20T14:30:00.000Z',
+      evaluatedStudentsCount: 1, failedByGradeCount: 0, failedByAbsenceCount: 0
+    };
+    respond(200, report);
+    await expect(classService.getClassReport('SE-2025-1')).resolves.toEqual(report);
     expect(fetchMock).toHaveBeenCalledWith('http://localhost:3005/api/classes/SE-2025-1/report', undefined);
+  });
+
+  test.each([
+    { status: 400, message: 'Relatório de desempenho indisponível para turmas sem notas registradas' },
+    { status: 404, message: 'Class not found' },
+    { status: 500, message: 'Internal server error' }
+  ])('getClassReport propagates HTTP $status and the server message', async ({ status, message }) => {
+    respond(status, { error: message });
+    await expect(classService.getClassReport('SE-2025-1')).rejects.toMatchObject({ name: 'ApiError', status, message });
+  });
+
+  test('getClassReport uses the shared fallback when an error response has no JSON message', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 502, statusText: 'Bad Gateway', json: async () => { throw new Error('Not JSON'); } });
+    await expect(classService.getClassReport('SE-2025-1')).rejects.toMatchObject({
+      status: 502, message: 'Failed to fetch class report: Bad Gateway'
+    });
   });
 
   test('enrollStudent POSTs the CPF to /api/classes/:id/enroll', async () => {

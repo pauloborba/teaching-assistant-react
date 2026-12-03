@@ -140,24 +140,40 @@ describe('Class endpoints', () => {
     expect(response.body.error).toBe('Class not found');
   });
 
-  test('GET /api/classes/:classId/report returns the report placeholder', async () => {
+  test('GET /api/classes/:classId/report rejects a class without grades', async () => {
     await createClass();
+    const path = `${classPath(softwareEngineeringId)}/report`;
+    const expected = { error: 'Relatório de desempenho indisponível para turmas sem notas registradas' };
+    expect((await request(app).get(path).expect(400)).body).toEqual(expected);
+    await createStudent();
+    await enroll(softwareEngineeringId, student.cpf);
+    expect((await request(app).get(path).expect(400)).body).toEqual(expected);
+  });
+
+  test('GET /api/classes/:classId/report returns actual statistics for a graded class', async () => {
+    await createClass();
+    await createStudent();
+    await enroll(softwareEngineeringId, student.cpf);
+    for (const goal of ['Requirements', 'Configuration Management', 'Project Management', 'Design', 'Tests', 'Refactoring']) {
+      await request(app)
+        .put(`${classPath(softwareEngineeringId)}/enrollments/${student.cpf}/evaluation`)
+        .send({ goal, grade: 'MA' }).expect(200);
+    }
     const response = await request(app).get(`${classPath(softwareEngineeringId)}/report`).expect(200);
     expect(response.body).toMatchObject({
       classId: softwareEngineeringId,
-      topic: 'Software Engineering',
-      semester: 1,
-      year: 2025,
-      totalEnrolled: 0,
-      studentsAverage: 0,
-      approvedCount: 0,
-      approvedFinalCount: 0,
-      notApprovedCount: 0,
-      evaluationPerformance: [],
-      students: []
+      topic: 'Software Engineering', semester: 1, year: 2025,
+      totalEnrolled: 1, studentsAverage: 10,
+      approvedCount: 1, inFinalCount: 0, approvedFinalCount: 0, notApprovedCount: 0,
+      students: [{ studentId: '12345678901', name: student.name, finalGrade: 10, status: 'APPROVED' }]
     });
+    expect(response.body.evaluationPerformance).toHaveLength(6);
     expect(typeof response.body.generatedAt).toBe('string');
-    await request(app).get(`${classPath('Nope-2025-1')}/report`).expect(404);
+  });
+
+  test('GET /api/classes/:classId/report answers 404 for an unknown class', async () => {
+    const response = await request(app).get(`${classPath('Nope-2025-1')}/report`).expect(404);
+    expect(response.body).toEqual({ error: 'Class not found' });
   });
 
   test('POST /api/classes/gradeImport/:classId is not implemented and stores no upload', async () => {

@@ -19,6 +19,16 @@
       "name": "Joana Refatoração",
       "cpf": "55555555555",
       "email": "jr@gmail.com"
+    },
+    {
+      "name": "Norman Osborn",
+      "cpf": "12343344410",
+      "email": "no@cin.ufpe.br"
+    },
+    {
+      "name": "Otto Octavius",
+      "cpf": "12353344410",
+      "email": "oo@cin.ufpe.br"
     }
   ],
   "classes": [
@@ -69,7 +79,10 @@
               "goal": "Refactoring",
               "grade": "MA"
             }
-          ]
+          ],
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
         },
         {
           "studentCPF": "55555555555",
@@ -98,7 +111,10 @@
               "goal": "Tests",
               "grade": "MPA"
             }
-          ]
+          ],
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
         },
         {
           "studentCPF": "22222222222",
@@ -115,14 +131,17 @@
               "goal": "Project Management",
               "grade": "MPA"
             }
-          ]
+          ],
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
         }
       ]
     },
     {
       "topic": "Engenharia de Software e Sistemas",
-      "semester": 2,
-      "year": 2025,
+      "semester": 1,
+      "year": 2026,
       "averageCalculationSpecification": {
         "gradeWeights": {
           "MA": 10,
@@ -140,39 +159,132 @@
       },
       "enrollments": [
         {
-          "studentCPF": "22222222222",
+          "studentCPF": "12343344410",
           "evaluations": [
-            {
-              "goal": "Requirements",
-              "grade": "MPA"
-            },
             {
               "goal": "Configuration Management",
               "grade": "MA"
             },
             {
               "goal": "Project Management",
-              "grade": "MPA"
+              "grade": "MANA"
             },
             {
               "goal": "Design",
               "grade": "MA"
             },
             {
-              "goal": "Refactoring",
-              "grade": "MA"
+              "goal": "Tests",
+              "grade": "MANA"
             },
             {
-              "goal": "Tests",
-              "grade": "MA"
+              "goal": "Refactoring",
+              "grade": "MPA"
+            },
+            {
+              "goal": "Requirements",
+              "grade": "MPA"
             }
-          ]
+          ],
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
         },
         {
-          "studentCPF": "33333333333",
+          "studentCPF": "12353344410",
           "evaluations": [
             {
               "goal": "Requirements",
+              "grade": "MPA"
+            },
+            {
+              "goal": "Design",
+              "grade": "MPA"
+            },
+            {
+              "goal": "Project Management",
+              "grade": "MPA"
+            },
+            {
+              "goal": "Tests",
+              "grade": "MA"
+            },
+            {
+              "goal": "Refactoring",
+              "grade": "MA"
+            },
+            {
+              "goal": "Configuration Management",
+              "grade": "MANA"
+            }
+          ],
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
+        }
+      ]
+    },
+    {
+      "topic": "Engenharia de Software e Sistemas",
+      "semester": 2,
+      "year": 2026,
+      "averageCalculationSpecification": {
+        "gradeWeights": {
+          "MA": 10,
+          "MPA": 7,
+          "MANA": 0
+        },
+        "goalWeights": {
+          "Requirements": 1,
+          "Configuration Management": 1,
+          "Project Management": 1,
+          "Design": 1,
+          "Tests": 1,
+          "Refactoring": 1
+        }
+      },
+      "enrollments": [
+        {
+          "studentCPF": "12343344410",
+          "evaluations": [
+            {
+              "goal": "Refactoring",
+              "grade": "MANA"
+            },
+            {
+              "goal": "Design",
+              "grade": "MPA"
+            },
+            {
+              "goal": "Tests",
+              "grade": "MA"
+            },
+            {
+              "goal": "Project Management",
+              "grade": "MPA"
+            },
+            {
+              "goal": "Configuration Management",
+              "grade": "MPA"
+            },
+            {
+              "goal": "Requirements",
+              "grade": "MA"
+            }
+          ],
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
+        },
+        {
+          "studentCPF": "12353344410",
+          "evaluations": [
+            {
+              "goal": "Design",
+              "grade": "MA"
+            },
+            {
+              "goal": "Project Management",
               "grade": "MA"
             },
             {
@@ -180,22 +292,21 @@
               "grade": "MPA"
             },
             {
-              "goal": "Project Management",
-              "grade": "MANA"
-            },
-            {
-              "goal": "Design",
-              "grade": "MA"
-            },
-            {
-              "goal": "Tests",
+              "goal": "Requirements",
               "grade": "MANA"
             },
             {
               "goal": "Refactoring",
               "grade": "MA"
+            },
+            {
+              "goal": "Tests",
+              "grade": "MPA"
             }
-          ]
+          ],
+          "averageBeforeFinalExam": null,
+          "averageAfterFinalExam": null,
+          "failedByAbsence": false
         }
       ]
     }

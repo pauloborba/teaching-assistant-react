@@ -4,9 +4,9 @@ This project uses Cucumber for behavior-driven development (BDD) testing with Ty
 
 ## 📋 Prerequisites
 
-1. **Backend Server**: The server must be running on `http://localhost:3005`
+1. **Backend Server**: A disposable API must be running on `http://localhost:3005`; do not use real academic data.
 2. **Frontend Client**: The React app must be running on `http://localhost:3004`
-3. **Node.js**: Version 16 or higher
+3. **Node.js/npm**: validated with Node.js 26.12.1 and npm 11.20.0; install with `npm ci` from the repository root.
 4. **Chrome/Chromium**: For Puppeteer browser automation
 
 ## 🚀 Running Tests
@@ -30,12 +30,9 @@ This script will:
 npm run test:cucumber
 ```
 
-### Method 3: Watch Mode (for development)
-
-```bash
-# From the client directory
-npm run test:cucumber:watch
-```
+Repeat the manual command to rerun the scenarios. The unsupported legacy
+watch script has been removed. See [the full regression guide](../TESTING.md)
+for disposable server setup.
 
 ## 🧪 Test Structure
 
@@ -105,7 +102,7 @@ The tests use Puppeteer for browser automation:
 ## 🔍 Debugging Tests
 
 ### View Browser Actions
-Set `headless: false` in the step definitions to see the browser in action.
+The GUI opens a visible browser by default. Set `GUI_HEADLESS=1` for headless execution.
 
 ### Check Server Logs
 Monitor server console for API calls during tests.
@@ -150,13 +147,17 @@ Error: TS2307: Cannot find module '@jest/globals'
 ```
 Error: You're calling functions on an instance of Cucumber that isn't running
 ```
-**Solution**: Ensure setDefaultTimeout is called within step definition files, not in config.
+**Solution**: Run `npm run test:cucumber --workspace client` from the root.
+The workspace script uses `cucumber-js`, not a hard-coded root module path.
+Verify the CLI version with `npm run test:cucumber --workspace client -- --version`
+(expected 12.9.0 in the validated lockfile).
 
 ### Port Conflicts
 **Solution**: Ensure ports 3004 and 3005 are available
 
 ### Browser Issues
-**Solution**: Install latest Chrome/Chromium or run headless mode
+**Solution**: If the bundled browser is missing, use an installed compatible Chrome
+via `PUPPETEER_EXECUTABLE_PATH`. See [TESTING.md](../TESTING.md).
 
 ### Module Resolution Issues
 **Solution**: Use direct imports instead of relative imports for better compatibility

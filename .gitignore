@@ -1,6 +1,10 @@
 node_modules/
 server/dist/
 client/build/
+client/build-report-e2e/
+cypress/screenshots/
+cypress/videos/
+cypress/downloads/
 
 # Cucumber test reports
 client/reports/
