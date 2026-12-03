@@ -31,6 +31,8 @@ describe('HTTP → domain → JSON file → fresh application integration', () =
     const created = await request(app).post('/api/classes')
       .send({ topic: 'ESS', year: 2026, semester: 1 }).expect(201);
     const classPath = `/api/classes/${encodeURIComponent(created.body.id)}`;
+    await request(app).put(`${classPath}/average-calculation-specification`)
+      .send({ model: 'concepts', minimumAverageToPass: 7, minimumAverageForFinalExam: 3 }).expect(200);
     await request(app).post(`${classPath}/enroll`).send({ studentCPF: student.cpf }).expect(201);
     const evaluationPath = `${classPath}/enrollments/${student.cpf}/evaluation`;
     await request(app).put(evaluationPath).send({ goal: 'Tests', grade: 'MA' }).expect(200);

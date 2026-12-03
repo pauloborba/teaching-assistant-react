@@ -44,7 +44,9 @@ This starts both parts at once:
 
 Open http://localhost:3004 and use the three tabs: **Students** (register, edit
 and remove students, filtering by class), **Classes** (create classes and enroll
-students) and **Evaluations** (grade each learning goal with MANA, MPA or MA).
+students) and **Evaluations** (define how the averages of a class are computed,
+then grade each learning goal with a number from 0 to 10 or with MANA, MPA or
+MA, as the model of the class requires).
 
 To start only one of them, run `npm run server` or `npm run client`. In VS Code,
 "Run and Debug" → "Launch Full Stack" starts both with the debugger attached.
@@ -202,7 +204,7 @@ always returned formatted as `000.000.000-00`. A class is identified by
 | `PUT`    | `/api/classes/:id`            | Updates `topic`, `semester` and `year`          |
 | `DELETE` | `/api/classes/:id`            | Removes a class                                 |
 | `GET`    | `/api/classes/:id/report`     | Statistics report (not implemented yet)         |
-| `POST`   | `/api/classes/gradeImport/:id`| Grade import (not implemented yet, answers 501) |
+| `POST`   | `/api/classes/gradeImport/:id`| Imports the grades of a class from a .csv spreadsheet (field "file") |
 
 ### Enrollments and evaluations
 
@@ -212,7 +214,7 @@ always returned formatted as `000.000.000-00`. A class is identified by
 | `DELETE` | `/api/classes/:id/enroll/:cpf`                        | Cancels an enrollment              |
 | `GET`    | `/api/classes/:id/enrollments`                        | Enrollments of a class             |
 | `GET`    | `/api/classes/:id/enrollments/:cpf/evaluation`        | Averages of one student            |
-| `PUT`    | `/api/classes/:id/enrollments/:cpf/evaluation`        | Grades a goal (`goal`, `grade`); an empty grade removes the evaluation |
+| `PUT`    | `/api/classes/:id/enrollments/:cpf/evaluation`        | Grades a goal (`goal`, `grade`: a number from 0 to 10 in the numeric models, MANA, MPA or MA in the concepts model; the class must have a model); an empty grade removes the evaluation |
 
 A request that breaks a rule is answered with `400` (or `404` when something is
 not found) and a body `{"error": "..."}` explaining it. An unexpected failure is

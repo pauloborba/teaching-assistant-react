@@ -203,12 +203,12 @@ describe('Class endpoints', () => {
     await request(app).get(`${classPath('Nope-2025-1')}/report`).expect(404);
   });
 
-  test('POST /api/classes/gradeImport/:classId is not implemented and stores no upload', async () => {
+    test('POST /api/classes/gradeImport/:classId does not store the upload on disk', async () => {
     const response = await request(app)
       .post('/api/classes/gradeImport/any')
       .attach('file', Buffer.from('a,b\n1,2'), 'grades.csv')
-      .expect(501);
-    expect(response.body.error).toBe('Endpoint not implemented yet.');
+      .expect(404);
+    expect(response.body.error).toBe('Class not found');
     expect(fs.existsSync('tmp_data')).toBe(false);
   });
 });
@@ -445,6 +445,20 @@ describe('Average calculation specification endpoint', () => {
   ])('rejects %j and keeps the class with no rules', async (body, error) => {
     const response = await defineModel(body).expect(400);
     expect(response.body.error).toBe(error);
+    expect((await storedClass()).averageCalculationSpecification.model).toBeUndefined();
+  });
+
+  test('reports a forbidden model change as such, even when no averages come with it', async () => {
+    await defineModel(conceptsModel).expect(200);
+    await recordGrade('MA');
+    const response = await defineModel({ model: 'simple' }).expect(400);
+    expect(response.body.error).toBe('The model cannot be changed in a class that already has grades');
+    expect((await storedClass()).averageCalculationSpecification.model).toBe('concepts');
+  });
+
+  test('rejects the concepts model without its averages', async () => {
+    const response = await defineModel({ model: 'concepts' }).expect(400);
+    expect(response.body.error).toBe('The passing average is required');
     expect((await storedClass()).averageCalculationSpecification.model).toBeUndefined();
   });
 

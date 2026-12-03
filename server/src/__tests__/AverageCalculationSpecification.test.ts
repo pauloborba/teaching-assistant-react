@@ -40,20 +40,25 @@ describe('AverageCalculationSpecification rules', () => {
     expect(Object.values(specification.toJSON().goalWeights)).toEqual([1, 1, 1, 1, 1, 5]);
   });
 
-  test('the concepts model has no weights, but has both averages to classify students', () => {
+  test('the concepts model counts every goal the same and has both averages to classify students', () => {
     const specification = concepts();
     expect(specification.getModel()).toBe('concepts');
     expect(specification.getGradingThresholds()).toEqual({ minimumAverageToPass: 7, minimumAverageForFinalExam: 3 });
     expect(Object.values(specification.toJSON().goalWeights)).toEqual([1, 1, 1, 1, 1, 1]);
   });
 
-  test.each([11.5, -1, null])('rejects the passing average %s', minimumAverageToPass => {
+  test.each([11.5, -1])('rejects the passing average %s', minimumAverageToPass => {
     expect(() => AverageCalculationSpecification.forModel('simple', { minimumAverageToPass, minimumAverageForFinalExam: 3 }))
       .toThrow('The passing average must be between 0 and 10');
   });
 
-  test('requires the minimum average for the final exam in the numeric models', () => {
-    expect(() => AverageCalculationSpecification.forModel('simple', { minimumAverageToPass: 7 }))
+  test.each(['simple', 'weighted', 'concepts'] as const)('requires the passing average in the %s model', model => {
+    expect(() => AverageCalculationSpecification.forModel(model, { minimumAverageForFinalExam: 3, goalWeights: weightsOf([1, 1, 1, 1, 1, 5]) }))
+      .toThrow('The passing average is required');
+  });
+
+  test.each(['simple', 'weighted', 'concepts'] as const)('requires the minimum average for the final exam in the %s model', model => {
+    expect(() => AverageCalculationSpecification.forModel(model, { minimumAverageToPass: 7, goalWeights: weightsOf([1, 1, 1, 1, 1, 5]) }))
       .toThrow('The minimum average for the final exam is required');
   });
 
@@ -69,6 +74,10 @@ describe('AverageCalculationSpecification rules', () => {
 
   test('rejects weights that do not sum to 10 in the weighted model', () => {
     expect(() => weighted(weightsOf([1, 3, 3, 4, 1, 5]))).toThrow('The sum of the goal weights must be 10');
+  });
+
+  test('rejects weights that sum to 0 in the weighted model with the sum it requires', () => {
+    expect(() => weighted(weightsOf([0, 0, 0, 0, 0, 0]))).toThrow('The sum of the goal weights must be 10');
   });
 
   test('requires a non-negative weight for every goal in the weighted model', () => {
@@ -89,6 +98,15 @@ describe('AverageCalculationSpecification JSON', () => {
   ])('round-trips the %s model', (_model, build) => {
     const json = build().toJSON();
     expect(AverageCalculationSpecification.fromJSON(json).toJSON()).toEqual(json);
+  });
+
+  test('reads rules that no longer satisfy the current ones, such as a concepts model with no averages, as no rules', () => {
+    const specification = AverageCalculationSpecification.fromJSON({
+      gradeWeights: { MA: 10, MPA: 7, MANA: 0 }, goalWeights: { Design: 1 },
+      model: 'concepts', minimumAverageToPass: null, minimumAverageForFinalExam: null
+    });
+    expect(specification.getModel()).toBeNull();
+    expect(specification.toJSON().goalWeights).toEqual({ Design: 1 });
   });
 
   test('reads data without a model as a class with no rules defined', () => {

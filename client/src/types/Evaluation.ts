@@ -3,10 +3,6 @@ export const GRADES = ['MANA', 'MPA', 'MA'] as const;
 
 export type Grade = typeof GRADES[number];
 
-/** Bounds of a numeric grade, used by the numeric average models. */
-export const MIN_NUMERIC_GRADE = 0;
-export const MAX_NUMERIC_GRADE = 10;
-
 /** What an evaluation can hold: a concept (MA, MPA, MANA) or a numeric grade. */
 export type EvaluationGrade = Grade | number;
 
