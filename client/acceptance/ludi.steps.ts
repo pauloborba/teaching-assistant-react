@@ -19,7 +19,8 @@ import { EVALUATION_GOALS } from '../src/types/Evaluation';
  * previous versions (grades but no model) can also be set up.
  */
 
-setDefaultTimeout(20000);
+// generous, since the steps run at a human pace: typing the six weights alone takes about 15 seconds
+setDefaultTimeout(60000);
 
 const api = 'http://localhost:3005';
 const site = 'http://localhost:3004';
