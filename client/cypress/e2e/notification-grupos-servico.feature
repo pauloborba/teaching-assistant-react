@@ -2,7 +2,7 @@
 @grupos-servico
 Funcionalidade: Notificação de alocação de monitor e aluno (serviço)
 
-  Como sistema que usa a API do SGM
+  Como sistema que usa a API do Teaching Assistant
   Eu quero que o servidor notifique os participantes quando a composição de um grupo muda
   Para que as regras de alocação valham independentemente da interface usada
 
