@@ -153,3 +153,126 @@ individual Gherkin steps. `npm test` alone runs only Jest; it is not the entire
 regression. This baseline does not establish complete test coverage or a security
 audit. Deprecated dependencies and unresolved academic policy questions remain
 maintenance items. Do not change shared academic rules just to make a test pass.
+
+## Running tests on Windows (PowerShell)
+
+Run all commands from the repository root.
+
+### 1. Install dependencies
+
+```powershell
+$env:PUPPETEER_SKIP_DOWNLOAD = "true"
+$env:PUPPETEER_EXECUTABLE_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+
+npm.cmd ci --include=dev --bin-links=true
+```
+
+Make sure installation finishes successfully before continuing.
+
+### 2. Build the application
+
+```powershell
+npm.cmd run build --workspace server
+npm.cmd run build --workspace client
+
+$env:BUILD_PATH = "build-report-e2e"
+$env:REACT_APP_API_URL = "."
+
+npm.cmd run build --workspace client
+
+Remove-Item Env:BUILD_PATH
+Remove-Item Env:REACT_APP_API_URL
+```
+
+### 3. Run Jest tests
+
+```powershell
+npm.cmd test --workspace server -- --runInBand
+npm.cmd test --workspace client -- --watchAll=false --runInBand
+```
+
+### 4. Start the frontend
+
+In a separate terminal:
+
+```powershell
+$env:PORT = "3004"
+$env:BROWSER = "none"
+$env:REACT_APP_API_URL = "http://localhost:3005"
+
+npm.cmd run client
+```
+
+Keep this terminal running during the Cypress tests.
+
+### 5. Run report and group integration tests
+
+```powershell
+npm.cmd run test:report
+npm.cmd run test:group:integration
+```
+
+### 6. Run correlation tests
+
+```powershell
+npm.cmd run test:correlation-api -- --browser chrome
+npm.cmd run test:correlation:gui -- --browser chrome
+```
+
+### 7. Start a temporary backend
+
+In another terminal, from the repository root:
+
+```powershell
+$serverEntry = (Resolve-Path ".\server\dist\index.js").Path
+$testDir = Join-Path $env:TEMP ("ta-tests-" + [guid]::NewGuid())
+
+New-Item -ItemType Directory -Path "$testDir\data" -Force
+
+'{"students":[],"classes":[]}' | Set-Content "$testDir\data\app-data.json" -Encoding ASCII
+
+$env:PORT = "3005"
+
+Set-Location $testDir
+node $serverEntry
+```
+
+### 8. Run comparison and spreadsheet import tests
+
+```powershell
+npx.cmd cypress run --browser chrome --spec "cypress/e2e/comparison.feature"
+npx.cmd cypress run --browser chrome --spec "cypress/e2e/sheetImport.feature"
+```
+
+### 9. Run Cucumber tests
+
+```powershell
+$env:PUPPETEER_EXECUTABLE_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+$env:GUI_HEADLESS = "1"
+
+npm.cmd run test:cucumber --workspace client
+```
+
+### Running Cypress visually
+
+```powershell
+npx.cmd cypress open
+```
+
+Alternatively, add `--headed` to the Cypress run command.
+
+### Expected results
+
+| Suite | Tests |
+| --- | ---: |
+| Server Jest | 143 |
+| Client Jest | 89 |
+| Report | 47 |
+| Group integration | 1 |
+| Comparison | 22 |
+| Spreadsheet import | 16 |
+| Correlation | 21 |
+| Cucumber | 2 |
+| **Total** | **341** |
+
+Stop all running servers with Ctrl+C after testing.
