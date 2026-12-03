@@ -204,8 +204,7 @@ always returned formatted as `000.000.000-00`. A class is identified by
 | `PUT`    | `/api/classes/:id`            | Updates `topic`, `semester` and `year`          |
 | `DELETE` | `/api/classes/:id`            | Removes a class                                 |
 | `GET`    | `/api/classes/:id/report`     | Statistics report (not implemented yet)         |
-| `POST`   | `/api/classes/gradeImport/:id`| Grade import (not implemented yet, answers 501) |
-| `PUT`    | `/api/classes/:id/average-calculation-specification` | Defines how the averages are computed: `model` (`simple`, `weighted` or `concepts`), `minimumAverageToPass`, `minimumAverageForFinalExam` and, in the weighted model, `goalWeights` summing to 10 |
+| `POST`   | `/api/classes/gradeImport/:id`| Imports the grades of a class from a .csv spreadsheet (field "file") |
 
 ### Enrollments and evaluations
 
@@ -268,6 +267,17 @@ The complete acceptance flows for numeric averages and status colors are pending
 the corresponding application controls. Treat their final acceptance report as
 pending; component and persistence test results are separate evidence.
 
+## João: grade import from a spreadsheet
+
+On the **Evaluations** tab, choose a class, select a `.csv` file and click **Fill table**.
+The first line names the columns: `cpf` and one column per goal (`Requirements`, `Design`, ...).
+An empty cell keeps the current grade, `7,5` and `7.5` are both accepted, and the delimiter
+may be `,` or `;`. The import is all or nothing and the limit is 1 MB.
+
+```bash
+npm run build --prefix client
+npm run test:bdd:joao --prefix client   # stop `npm run dev` first: it uses ports 3004 and 3005
+```
 ## Ludmila: average calculation definition acceptance tests
 
 ```bash

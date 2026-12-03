@@ -203,12 +203,12 @@ describe('Class endpoints', () => {
     await request(app).get(`${classPath('Nope-2025-1')}/report`).expect(404);
   });
 
-  test('POST /api/classes/gradeImport/:classId is not implemented and stores no upload', async () => {
+    test('POST /api/classes/gradeImport/:classId does not store the upload on disk', async () => {
     const response = await request(app)
       .post('/api/classes/gradeImport/any')
       .attach('file', Buffer.from('a,b\n1,2'), 'grades.csv')
-      .expect(501);
-    expect(response.body.error).toBe('Endpoint not implemented yet.');
+      .expect(404);
+    expect(response.body.error).toBe('Class not found');
     expect(fs.existsSync('tmp_data')).toBe(false);
   });
 });

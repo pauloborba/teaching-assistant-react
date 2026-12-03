@@ -30,6 +30,7 @@
     "test:cucumber:watch": "npx cucumber-js --config cucumber.js --watch",
     "eject": "react-scripts eject",
     "test:bdd:fernando": "cucumber-js --config cucumber.js --profile fernando",
+    "test:bdd:joao": "cucumber-js --config cucumber.js --profile joao",
     "pretest:bdd:ludi": "npm run build",
     "test:bdd:ludi": "cucumber-js --config cucumber.js --profile ludi",
     "test:bdd:student-indicators": "cucumber-js --config cucumber.js --profile studentIndicators"
