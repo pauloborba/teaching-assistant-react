@@ -115,12 +115,16 @@ async function feedbackText(kind: 'status' | 'alert'): Promise<string> {
 BeforeAll({ timeout: 60000 }, async () => {
   mkdirSync('reports', { recursive: true });
   staticServer = await listen(express().use(express.static(resolve('build'))), 3004);
-  const headed = process.env.HEADED === '1';
+    const headed = process.env.HEADED === '1';
   browser = await launch({
     headless: !headed,
-    slowMo: headed ? 250 : 0,
-    args: process.env.PUPPETEER_NO_SANDBOX === '1' ? ['--no-sandbox'] : []
-    });
+    slowMo: headed ? 100 : 0,
+    defaultViewport: headed ? null : undefined, // com janela, a página usa o tamanho real da janela
+    args: [
+      ...(headed ? ['--window-size=1280,900'] : []),
+      ...(process.env.PUPPETEER_NO_SANDBOX === '1' ? ['--no-sandbox'] : [])
+    ]
+  });
 });
 AfterAll(async () => {
   await browser?.close();
@@ -136,8 +140,13 @@ Before(async () => {
   apiServer = await listen(createApp({ students: new StudentSet(), classes: new Classes(),
     repository: new JsonFileRepository(join(directory, 'app-data.json')) }), 3005);
   page = await browser.newPage();
-  page.setDefaultTimeout(8000);
-  await page.setViewport({ width: 1280, height: 900 });
+  if (process.env.HEADED === '1') {
+    page.setDefaultTimeout(20000);   // com janela e câmera lenta, tudo demora mais
+    await page.bringToFront();       // garante que esta aba é a ativa
+  } else {
+    page.setDefaultTimeout(8000);
+    await page.setViewport({ width: 1280, height: 900 });
+  }
 });
 After(async function ({ pickle, result }) {
   try {
