@@ -44,7 +44,9 @@ This starts both parts at once:
 
 Open http://localhost:3004 and use the three tabs: **Students** (register, edit
 and remove students, filtering by class), **Classes** (create classes and enroll
-students) and **Evaluations** (grade each learning goal with MANA, MPA or MA).
+students) and **Evaluations** (define how the averages of a class are computed,
+then grade each learning goal with a number from 0 to 10 or with MANA, MPA or
+MA, as the model of the class requires).
 
 To start only one of them, run `npm run server` or `npm run client`. In VS Code,
 "Run and Debug" → "Launch Full Stack" starts both with the debugger attached.
@@ -203,6 +205,7 @@ always returned formatted as `000.000.000-00`. A class is identified by
 | `DELETE` | `/api/classes/:id`            | Removes a class                                 |
 | `GET`    | `/api/classes/:id/report`     | Statistics report (not implemented yet)         |
 | `POST`   | `/api/classes/gradeImport/:id`| Grade import (not implemented yet, answers 501) |
+| `PUT`    | `/api/classes/:id/average-calculation-specification` | Defines how the averages are computed: `model` (`simple`, `weighted` or `concepts`), `minimumAverageToPass`, `minimumAverageForFinalExam` and, in the weighted model, `goalWeights` summing to 10 |
 
 ### Enrollments and evaluations
 
@@ -212,7 +215,7 @@ always returned formatted as `000.000.000-00`. A class is identified by
 | `DELETE` | `/api/classes/:id/enroll/:cpf`                        | Cancels an enrollment              |
 | `GET`    | `/api/classes/:id/enrollments`                        | Enrollments of a class             |
 | `GET`    | `/api/classes/:id/enrollments/:cpf/evaluation`        | Averages of one student            |
-| `PUT`    | `/api/classes/:id/enrollments/:cpf/evaluation`        | Grades a goal (`goal`, `grade`); an empty grade removes the evaluation |
+| `PUT`    | `/api/classes/:id/enrollments/:cpf/evaluation`        | Grades a goal (`goal`, `grade`: a number from 0 to 10 in the numeric models, MANA, MPA or MA in the concepts model; the class must have a model); an empty grade removes the evaluation |
 
 A request that breaks a rule is answered with `400` (or `404` when something is
 not found) and a body `{"error": "..."}` explaining it. An unexpected failure is
@@ -264,3 +267,33 @@ is an explicit option for containers that cannot enable Chrome sandboxing.
 The complete acceptance flows for numeric averages and status colors are pending
 the corresponding application controls. Treat their final acceptance report as
 pending; component and persistence test results are separate evidence.
+
+## Ludmila: average calculation definition acceptance tests
+
+```bash
+npm ci
+npm run test:bdd:ludi --prefix client
+```
+
+The `ludi` Cucumber profile runs the 21 scenarios of
+`client/src/features/ludi-definicao-calculo-media.feature` through Puppeteer,
+in a visible Chrome window paced for a person to follow: a caption at the
+bottom of the page shows the scenario, the step being run and what is done
+behind the screen, and each field blinks before it is used. The client is
+built first (`pretest:bdd:ludi`), so the scenarios always run against the
+current code. The profile serves that production build on port 3004 and a
+real Express server on port 3005; stop the development servers (`npm run dev`)
+first. Each scenario starts from an empty system kept in a temporary JSON file,
+so classes of previous versions (grades but no model) can also be arranged.
+
+The report, with a screenshot of the final screen of each scenario, is written
+to `client/reports/ludi.html`. To run one scenario, pass its line:
+
+```bash
+npm run test:bdd:ludi --prefix client -- src/features/ludi-definicao-calculo-media.feature:97
+```
+
+The rules behind the scenarios are also covered by the server tests
+(`AverageCalculationSpecification.test.ts`, `ClassAverageCalculation.test.ts`
+and `classes.api.test.ts`) and the client tests
+(`AverageCalculationSettings.test.tsx` and `Evaluations.test.tsx`).

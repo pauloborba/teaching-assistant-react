@@ -109,11 +109,17 @@ describe('Evaluations', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
-  const classWithModel = (model: 'simple' | 'concepts' | undefined, evaluations: object[]) => ({
-    ...softwareEngineering,
-    averageCalculationSpecification: { ...softwareEngineering.averageCalculationSpecification, model },
-    enrollments: [{ ...softwareEngineering.enrollments[0], evaluations }]
-  });
+  // a class with no model has no averages either, as the server sends it
+  const classWithModel = (model: 'simple' | 'concepts' | undefined, evaluations: object[]) => {
+    const { gradeWeights, goalWeights } = softwareEngineering.averageCalculationSpecification;
+    return {
+      ...softwareEngineering,
+      averageCalculationSpecification: model
+        ? { ...softwareEngineering.averageCalculationSpecification, model }
+        : { gradeWeights, goalWeights },
+      enrollments: [{ ...softwareEngineering.enrollments[0], evaluations }]
+    };
+  };
 
   const selectSoftwareEngineering = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.selectOptions(await screen.findByLabelText('Select Class:'), softwareEngineering.id);

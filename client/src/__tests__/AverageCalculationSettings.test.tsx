@@ -87,13 +87,17 @@ describe('AverageCalculationSettings', () => {
     });
   });
 
-  test('saves the concepts model with no averages', async () => {
+  test('saves the concepts model with both averages and no weights', async () => {
     const user = userEvent.setup();
     define.mockResolvedValue(softwareEngineering);
     render(<AverageCalculationSettings classObj={classWith({})} onSaved={jest.fn()} />);
     await user.selectOptions(screen.getByLabelText('Model:'), 'concepts');
+    await user.type(screen.getByLabelText('Passing average:'), '7');
+    await user.type(screen.getByLabelText('Minimum average for the final exam:'), '3');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(define).toHaveBeenCalledWith(softwareEngineering.id, { model: 'concepts' });
+    const request = define.mock.calls[0][1];
+    expect(request).toEqual({ model: 'concepts', minimumAverageToPass: 7, minimumAverageForFinalExam: 3 });
+    expect('goalWeights' in request).toBe(false);
   });
 
   test('sends an empty average as not informed, rather than 0', async () => {
@@ -118,6 +122,32 @@ describe('AverageCalculationSettings', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The passing average must be between 0 and 10');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  test('tells that an average typed as text is not a number, without sending it', async () => {
+    const user = userEvent.setup();
+    render(<AverageCalculationSettings classObj={classWith({})} onSaved={jest.fn()} />);
+    await user.selectOptions(screen.getByLabelText('Model:'), 'simple');
+    await user.type(screen.getByLabelText('Passing average:'), 'abc');
+    await user.type(screen.getByLabelText('Minimum average for the final exam:'), '3');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('"abc" is not a number');
+    expect(define).not.toHaveBeenCalled();
+  });
+
+  test('tells that a weight typed as text is not a number, leaving it out of the sum', async () => {
+    const user = userEvent.setup();
+    render(<AverageCalculationSettings classObj={classWith({})} onSaved={jest.fn()} />);
+    await user.selectOptions(screen.getByLabelText('Model:'), 'weighted');
+    await user.type(screen.getByLabelText('Passing average:'), '7');
+    await user.type(screen.getByLabelText('Minimum average for the final exam:'), '3');
+    const refactoring = screen.getByLabelText('Refactoring');
+    await user.clear(refactoring);
+    await user.type(refactoring, 'abc');
+    expect(screen.getByTestId('weights-sum')).toHaveTextContent('5');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('"abc" is not a number');
+    expect(define).not.toHaveBeenCalled();
   });
 
   test('asks for a model before saving', async () => {

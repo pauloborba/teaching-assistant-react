@@ -44,6 +44,13 @@ const numberTyped = (value: string): number | undefined =>
   value.trim() === '' ? undefined : Number(value.replace(',', '.'));
 
 /**
+ * The first filled field whose text is not a number, if any; checked before
+ * sending, since NaN would reach the server as null, read as not informed.
+ */
+const firstNotANumber = (values: string[]): string | undefined =>
+  values.map(value => value.trim()).find(value => value !== '' && !Number.isFinite(numberTyped(value)));
+
+/**
  * Form to define how the averages of a class are computed: the model, the
  * passing average, the minimum average for the final exam and, in the
  * model with weights, the weight of each goal. The rules are
@@ -72,7 +79,11 @@ const AverageCalculationSettings: React.FC<AverageCalculationSettingsProps> = ({
   const changeWeight = (index: number, value: string) =>
     changeField({ weights: form.weights.map((weight, i) => (i === index ? value : weight)) });
 
-  const weightsSum = form.weights.reduce((sum, weight) => sum + (numberTyped(weight) ?? 0), 0);
+  // a weight that is not a number counts as 0 in the sum, rather than turning it into NaN
+  const weightsSum = form.weights.reduce((sum, weight) => {
+    const value = numberTyped(weight);
+    return sum + (Number.isFinite(value) ? value as number : 0);
+  }, 0);
 
   const requestFor = (model: AverageCalculationModel): DefineAverageCalculationSpecificationRequest => {
     return {
@@ -89,6 +100,14 @@ const AverageCalculationSettings: React.FC<AverageCalculationSettingsProps> = ({
     e.preventDefault();
     if (form.model === '') {
       setErrorMessage('Select an average calculation model');
+      return;
+    }
+    const notANumber = firstNotANumber([
+      form.passingAverage, form.finalExamAverage, ...(form.model === 'weighted' ? form.weights : [])
+    ]);
+    if (notANumber !== undefined) {
+      setSuccessMessage('');
+      setErrorMessage(`"${notANumber}" is not a number`);
       return;
     }
     setIsSaving(true);
