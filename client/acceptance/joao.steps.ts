@@ -115,7 +115,12 @@ async function feedbackText(kind: 'status' | 'alert'): Promise<string> {
 BeforeAll({ timeout: 60000 }, async () => {
   mkdirSync('reports', { recursive: true });
   staticServer = await listen(express().use(express.static(resolve('build'))), 3004);
-  browser = await launch({ headless: true, args: process.env.PUPPETEER_NO_SANDBOX === '1' ? ['--no-sandbox'] : [] });
+  const headed = process.env.HEADED === '1';
+  browser = await launch({
+    headless: !headed,
+    slowMo: headed ? 250 : 0,
+    args: process.env.PUPPETEER_NO_SANDBOX === '1' ? ['--no-sandbox'] : []
+    });
 });
 AfterAll(async () => {
   await browser?.close();
@@ -137,6 +142,7 @@ Before(async () => {
 After(async function ({ pickle, result }) {
   try {
     if (page) {
+      if (process.env.HEADED === '1') await new Promise(done => setTimeout(done, 1500)); // deixa ver a tela final
       const screenshot = await page.screenshot({ path: `reports/${pickle.id}.png` as const, fullPage: true });
       await this.attach(Buffer.from(screenshot), 'image/png');
       await this.attach(`${pickle.name}: ${result?.status}`, 'text/plain');
