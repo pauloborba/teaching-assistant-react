@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { Classes } from '../models/Classes';
 import { Class } from '../models/Class';
+import { Report } from '../models/Report';
+import { comparePerformance } from '../models/RelativePerformance';
 import {
   AverageCalculationModel,
   AverageCalculationSpecification,
@@ -47,6 +49,7 @@ export function classRoutes(classes: Classes, onStateChanged: () => void): Route
 
     res.json(allClasses.map(currentClass => {
       const classData = currentClass.toJSON();
+      const classAverage = new Report(currentClass).calculateClassAverage();
       const earlierOfferings = allClasses.filter(offering =>
         offering.getTopic() === currentClass.getTopic() &&
         (
@@ -62,6 +65,10 @@ export function classRoutes(classes: Classes, onStateChanged: () => void): Route
         ...classData,
         enrollments: classData.enrollments.map(enrollment => ({
           ...enrollment,
+          relativePerformance: comparePerformance(
+            enrollment.averageBeforeFinalExam,
+            classAverage
+          ),
           priorFailureCount: earlierOfferings.filter(offering =>
             offering.findEnrollmentByStudentCPF(enrollment.student.cpf.replace(/\D/g, ''))
           ).length,

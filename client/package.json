@@ -31,7 +31,8 @@
     "eject": "react-scripts eject",
     "test:bdd:fernando": "cucumber-js --config cucumber.js --profile fernando",
     "pretest:bdd:ludi": "npm run build",
-    "test:bdd:ludi": "cucumber-js --config cucumber.js --profile ludi"
+    "test:bdd:ludi": "cucumber-js --config cucumber.js --profile ludi",
+    "test:bdd:student-indicators": "cucumber-js --config cucumber.js --profile studentIndicators"
   },
   "eslintConfig": {
     "extends": [

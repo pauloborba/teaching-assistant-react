@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import request from 'supertest';
 import { Express } from 'express';
 import { newTestApp } from './support/newTestApp';
+import { currentOfferingId, previousOfferingId, studentIndicatorsApp } from './support/studentIndicatorsFixture';
 
 /**
  * Service tests for the class, enrollment and evaluation endpoints.
@@ -36,6 +37,37 @@ const weightedModel = {
 const conceptsModel = { model: 'concepts', minimumAverageToPass: 7, minimumAverageForFinalExam: 3 };
 const defineModel = (body: object, classId = softwareEngineeringId) =>
   request(app).put(specificationPath(classId)).send(body);
+
+describe('Student indicators in GET /api/classes', () => {
+  test('uses only available student averages and returns null when comparison is unavailable', async () => {
+    const { body } = await request(studentIndicatorsApp()).get('/api/classes').expect(200);
+    const current = body.find((offering: { id: string }) => offering.id === currentOfferingId);
+    const previous = body.find((offering: { id: string }) => offering.id === previousOfferingId);
+
+    expect(current.enrollments).toMatchObject([
+      { student: { name: 'Ana' }, averageBeforeFinalExam: 6, relativePerformance: 'BELOW_AVERAGE' },
+      { student: { name: 'Bruno' }, averageBeforeFinalExam: 7, relativePerformance: 'AT_AVERAGE' },
+      { student: { name: 'Clara' }, averageBeforeFinalExam: 8, relativePerformance: 'ABOVE_AVERAGE' },
+      { student: { name: 'Diego' }, averageBeforeFinalExam: null, relativePerformance: null }
+    ]);
+    expect(previous.enrollments).toMatchObject([
+      { relativePerformance: null },
+      { relativePerformance: null }
+    ]);
+  });
+
+  test('counts only earlier offerings of the same discipline for each student', async () => {
+    const { body } = await request(studentIndicatorsApp()).get('/api/classes').expect(200);
+    const current = body.find((offering: { id: string }) => offering.id === currentOfferingId);
+
+    expect(current.enrollments).toMatchObject([
+      { student: { name: 'Ana' }, priorFailureCount: 0 },
+      { student: { name: 'Bruno' }, priorFailureCount: 1 },
+      { student: { name: 'Clara' }, priorFailureCount: 2 },
+      { student: { name: 'Diego' }, priorFailureCount: 0 }
+    ]);
+  });
+});
 
 describe('Class endpoints', () => {
   beforeEach(clearState);
