@@ -267,3 +267,33 @@ is an explicit option for containers that cannot enable Chrome sandboxing.
 The complete acceptance flows for numeric averages and status colors are pending
 the corresponding application controls. Treat their final acceptance report as
 pending; component and persistence test results are separate evidence.
+
+## Ludmila: average calculation definition acceptance tests
+
+```bash
+npm ci
+npm run test:bdd:ludi --prefix client
+```
+
+The `ludi` Cucumber profile runs the 21 scenarios of
+`client/src/features/ludi-definicao-calculo-media.feature` through Puppeteer,
+in a visible Chrome window paced for a person to follow: a caption at the
+bottom of the page shows the scenario, the step being run and what is done
+behind the screen, and each field blinks before it is used. The client is
+built first (`pretest:bdd:ludi`), so the scenarios always run against the
+current code. The profile serves that production build on port 3004 and a
+real Express server on port 3005; stop the development servers (`npm run dev`)
+first. Each scenario starts from an empty system kept in a temporary JSON file,
+so classes of previous versions (grades but no model) can also be arranged.
+
+The report, with a screenshot of the final screen of each scenario, is written
+to `client/reports/ludi.html`. To run one scenario, pass its line:
+
+```bash
+npm run test:bdd:ludi --prefix client -- src/features/ludi-definicao-calculo-media.feature:97
+```
+
+The rules behind the scenarios are also covered by the server tests
+(`AverageCalculationSpecification.test.ts`, `ClassAverageCalculation.test.ts`
+and `classes.api.test.ts`) and the client tests
+(`AverageCalculationSettings.test.tsx` and `Evaluations.test.tsx`).
