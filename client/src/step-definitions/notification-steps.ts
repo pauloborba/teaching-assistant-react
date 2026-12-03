@@ -70,11 +70,14 @@ Given('a complete class with four graded students:', async function (table: Data
     expect((await api('POST', '/api/students', { name: row.name, cpf: row.cpf, email: '' })).status).toBe(201);
     expect((await api('POST', `${classPath}/enroll`, { studentCPF: row.cpf })).status).toBe(201);
   }
-  // Student by student; the goals other than Requirements and Design are MANA (0 points).
+  // Student by student; the goals other than Requirements, Design and Tests are MANA.
   // The class is complete, and announced, when the last grade of the last student is entered.
   for (const row of rows) {
     for (const goal of GOALS) {
-      const grade = goal === 'Requirements' ? row.requirements : goal === 'Design' ? row.design : 'MANA';
+      const grade = goal === 'Requirements' ? row.requirements
+        : goal === 'Design' ? row.design
+        : goal === 'Tests' ? row.tests
+        : 'MANA';
       const response = await api('PUT', `${classPath}/enrollments/${row.cpf}/evaluation`, { goal, grade });
       expect(response.status).toBe(200);
     }
