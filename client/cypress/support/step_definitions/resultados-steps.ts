@@ -101,6 +101,7 @@ const liberarPelaApi = (nomes: string[]) =>
 interface SituacaoDoAluno {
   nome: string;
   media: number | null;
+  notaProvaFinal: number | null;
   resultado: string | null;
   statusEnvio: string;
   resultadoEnviado: string | null;
@@ -110,6 +111,10 @@ interface SituacaoDoAluno {
 const situacaoNaApi = (nome: string): Cypress.Chainable<SituacaoDoAluno> =>
   api('GET', urlTurma('/resultados')).its('body.alunos')
     .then((alunos: SituacaoDoAluno[]) => alunos.find(a => a.nome === nome)!);
+
+/** Mesmo formato da tela: 7,0 / 6,5 / 6,67 */
+const formatarMedia = (valor: number | null | undefined) =>
+  valor?.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
 const conferirStatusInicial = (status: string) => expect(status).to.equal('Não enviado');
 
@@ -259,7 +264,7 @@ Given('a aluna {string} possui {string} em todas as metas, com média {string} e
     criarAluno(nome);
     lancarConceitos(nome, conceito);
     situacaoNaApi(nome).then(aluno => {
-      expect(aluno.media?.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })).to.equal(media);
+      expect(formatarMedia(aluno.media)).to.equal(media);
       expect(aluno.resultado).to.equal(resultado);
     });
   });
@@ -270,6 +275,37 @@ Given('o resultado {string} de {string} já foi enviado por e-mail', (resultado:
     expect(aluno.statusEnvio).to.equal('Enviado');
     expect(aluno.resultadoEnviado).to.equal(resultado);
   });
+});
+
+Given('o aluno {string} possui o resultado {string}, com média {string}, e-mail cadastrado e status de envio {string}',
+  (nome: string, resultado: string, media: string, status: string) => {
+    criarAluno(nome);
+    lancarResultado(nome, resultado);
+    if (status === 'Enviado') liberarPelaApi([nome]);
+    situacaoNaApi(nome).then(aluno => {
+      expect(formatarMedia(aluno.media)).to.equal(media);
+      expect(aluno.resultado).to.equal(resultado);
+      expect(aluno.statusEnvio).to.equal(status);
+    });
+  });
+
+Given('{string} está sem conceito cadastrado nas metas {string} e {string}', (nome: string, meta1: string, meta2: string) => {
+  lancarConceitos(nome, 'MA', { [meta1]: null, [meta2]: null });
+});
+
+Given('a turma {string} possui apenas os alunos {string} e {string}, ambos com o resultado {string} já enviado por e-mail',
+  (turma: string, aluno1: string, aluno2: string, resultado: string) => {
+    criarTurma(turma);
+    [aluno1, aluno2].forEach(nome => {
+      criarAluno(nome);
+      lancarResultado(nome, resultado);
+    });
+    liberarPelaApi([aluno1, aluno2]);
+    [aluno1, aluno2].forEach(nome => situacaoNaApi(nome).its('statusEnvio').should('eq', 'Enviado'));
+  });
+
+Given('o e-mail de {string} foi removido do cadastro depois do envio', (nome: string) => {
+  alterarEmail(nome, '');
 });
 
 // ---------- When ----------
@@ -319,6 +355,49 @@ When('eu altero o conceito de {string} na meta {string} para {string}', (nome: s
   linhaAvaliacao(nome).find(dc(`conceito-${meta}`)).select(conceito);
 });
 
+When('eu cancelo a pré-visualização', () => {
+  cy.get(dc('cancelar-previa-btn')).click();
+});
+
+/** Textos que, sem os espaços das pontas, ficam vazios. */
+const TEXTOS_SEM_CONTEUDO: Record<string, string> = {
+  'vazio': '',
+  'só com espaços': '      ',
+  'só com quebras de linha': '\n\n\n'
+};
+
+When('eu deixo o texto do e-mail {string}', (descricao: string) => {
+  expect(TEXTOS_SEM_CONTEUDO, `texto ${descricao}`).to.have.property(descricao);
+  const texto = TEXTOS_SEM_CONTEUDO[descricao];
+  cy.get(dc('previa-texto')).should('not.have.value', '').clear();
+  if (texto) cy.get(dc('previa-texto')).type(texto);
+  cy.get(dc('previa-texto')).should('have.value', texto);
+});
+
+When('o e-mail {string} é cadastrado para {string}', (email: string, nome: string) => {
+  // Espera a resposta da liberação anterior aparecer na tela antes de mudar o cadastro.
+  cy.get('[role="alert"]').should('be.visible');
+  alterarEmail(nome, email);
+});
+
+When('eu escolho {string} na mensagem de erro', (opcao: string) => {
+  cy.contains(`${dc('mensagem-erro')} button`, opcao).click();
+});
+
+When('eu tento selecionar os alunos {string} e {string}', (aluno1: string, aluno2: string) => {
+  abrirPagina();
+  // Só marca quem a tela deixa marcar; a caixa de quem tem notas pendentes fica desabilitada.
+  [aluno1, aluno2].forEach(nome => linhaResultado(nome).find(dc('selecionar-aluno')).then($caixa => {
+    if (!$caixa.prop('disabled')) cy.wrap($caixa).check();
+  }));
+});
+
+When('eu cadastro a nota {string} na prova final de {string}', (nota: string, nome: string) => {
+  abrirPagina();
+  linhaResultado(nome).find(dc('nota-final-input')).clear().type(nota, { delay: pausaMs() > 0 ? 120 : 10 });
+  linhaResultado(nome).find(dc('salvar-nota-final-btn')).click();
+});
+
 // ---------- Then: mensagens ----------
 
 Then('eu vejo a mensagem {string}', (texto: string) => {
@@ -349,6 +428,12 @@ Then('eu vejo o aviso de que {string} não recebeu o resultado por ter nota pend
   (nome: string, meta: string) => {
     cy.get(dc('avisos-pendencias'))
       .should('contain.text', `${nome} não recebeu o resultado por ter nota pendente na meta "${meta}".`);
+  });
+
+Then('eu vejo o aviso de que {string} não recebeu o resultado por ter nota pendente nas metas {string} e {string}',
+  (nome: string, meta1: string, meta2: string) => {
+    cy.get(dc('avisos-pendencias'))
+      .should('contain.text', `${nome} não recebeu o resultado por ter nota pendente nas metas "${meta1}" e "${meta2}".`);
   });
 
 Then('eu permaneço na página {string} da turma {string}', (_pagina: string, _turma: string) => {
@@ -442,3 +527,88 @@ Then('a média de {string} passa a ser {string} e o resultado continua {string}'
     linhaAvaliacao(nome).find(dc('media-aluno')).should('have.text', media);
     linhaAvaliacao(nome).find(dc('resultado-aluno')).should('have.text', resultado);
   });
+
+Then('eu vejo o aviso de que o resultado de {string} mudou para {string}, mas o e-mail de atualização não foi enviado porque ela não possui e-mail cadastrado',
+  (nome: string, novo: string) => {
+    cy.get(dc('aviso-atualizacao-resultado')).should('be.visible').and('contain.text',
+      `O resultado de ${nome} mudou para "${novo}", mas o e-mail de atualização não foi enviado porque não possui e-mail cadastrado.`);
+  });
+
+// ---------- Then: pré-visualização ----------
+
+const textoDaPrevia = () => cy.get(dc('previa-texto')).should('not.have.value', '').invoke('val');
+
+Then('a pré-visualização apresenta o assunto {string}', (assunto: string) => {
+  cy.get(dc('previa-email')).should('contain.text', `Assunto: ${assunto}`);
+});
+
+Then('o texto do e-mail apresenta o resultado {string}, a disciplina {string}, o período {string} e o corretor {string}',
+  (resultado: string, disciplina: string, periodo: string, corretor: string) => {
+    textoDaPrevia().then(texto => {
+      expect(texto).to.contain(`disciplina ${disciplina}`);
+      expect(texto).to.contain(`período ${periodo}`);
+      expect(texto).to.contain(`é: ${resultado}.`);
+      expect(texto).to.contain(`Corretor: ${corretor}`);
+    });
+  });
+
+Then('o texto do e-mail não apresenta o CPF de {string}', (nome: string) => {
+  textoDaPrevia().should('not.contain', cpfDe(nome));
+});
+
+Then('a pré-visualização do e-mail é fechada', () => {
+  cy.get(dc('previa-email')).should('not.exist');
+});
+
+Then('a mensagem {string} não aparece ao abrir novamente a pré-visualização do e-mail de {string}',
+  (mensagem: string, nome: string) => {
+    linhaResultado(nome).find(dc('previa-btn')).click();
+    textoDaPrevia().should('contain', `Olá, ${nome}.`).and('not.contain', mensagem);
+  });
+
+Then('a opção de liberar o envio do e-mail fica indisponível', () => {
+  cy.get(dc('liberar-previa-btn')).should('be.disabled');
+});
+
+// ---------- Then: seleção e prova final ----------
+
+Then('apenas {string} fica selecionada para o envio', (nome: string) => {
+  Object.keys(estado.alunos).forEach(aluno =>
+    linhaResultado(aluno).find(dc('selecionar-aluno')).should(aluno === nome ? 'be.checked' : 'not.be.checked'));
+  cy.get(dc('liberar-selecionados-btn')).should('contain.text', '(1)').and('be.enabled');
+});
+
+Then('a linha de {string} informa {string}', (nome: string, texto: string) => {
+  linhaResultado(nome).find(dc('aluno-resultado')).should('have.text', texto);
+});
+
+Then('as opções de pré-visualizar e de enviar o e-mail de {string} ficam indisponíveis', (nome: string) => {
+  linhaResultado(nome).find(dc('selecionar-aluno')).should('be.disabled');
+  linhaResultado(nome).find(dc('previa-btn')).should('be.disabled');
+  linhaResultado(nome).find(dc('enviar-individual-btn')).should('be.disabled');
+});
+
+Then('a média final de {string} passa a ser {string} e o resultado passa a ser {string}',
+  (nome: string, mediaFinal: string, resultado: string) => {
+    linhaResultado(nome).find(dc('aluno-media-final')).should('have.text', mediaFinal);
+    linhaResultado(nome).find(dc('aluno-resultado')).should('have.text', resultado);
+  });
+
+Then('o resultado de {string} continua {string}, sem nota da prova final', (nome: string, resultado: string) => {
+  linhaResultado(nome).find(dc('aluno-resultado')).should('have.text', resultado);
+  situacaoNaApi(nome).then(aluno => {
+    expect(aluno.resultado).to.equal(resultado);
+    expect(aluno.notaProvaFinal).to.equal(null);
+  });
+});
+
+// ---------- Then: status e e-mails dos cenários adicionais ----------
+
+Then('o status de envio de {string} e de {string} permanece {string}', (aluno1: string, aluno2: string, status: string) => {
+  conferirStatus(aluno1, status);
+  conferirStatus(aluno2, status);
+});
+
+Then('{string} recebe apenas um e-mail de resultado final', (nome: string) => {
+  emailsNovosPara(nome, 'resultado').should('have.length', 1);
+});

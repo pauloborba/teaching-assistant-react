@@ -6,13 +6,17 @@ Feature: Quartile change notifications
 
   # Every student has all 6 grades, so the class is complete and each student already
   # received the classification notification. Only the changes below are new.
+  # The goals that are not in the table (the other three) are MANA for everyone. The
+  # grades are chosen so that the scenarios hold whatever the weight of MANA is:
+  # Ana > Bia > Caio > Davi, Davi with Design MA lands between Caio and Bia, and
+  # Caio with Design MA stays between Davi and Bia, with no ties.
   Background:
     Given a complete class with four graded students:
-      | name      | cpf            | requirements | design | quartile |
-      | Ana Test  | 901.000.000-01 | MA           | MA     | 4        |
-      | Bia Test  | 901.000.000-02 | MPA          | MPA    | 3        |
-      | Caio Test | 901.000.000-03 | MANA         | MPA    | 2        |
-      | Davi Test | 901.000.000-04 | MANA         | MANA   | 1        |
+      | name      | cpf            | requirements | design | tests | quartile |
+      | Ana Test  | 901.000.000-01 | MA           | MA     | MA    | 4        |
+      | Bia Test  | 901.000.000-02 | MPA          | MPA    | MPA   | 3        |
+      | Caio Test | 901.000.000-03 | MANA         | MPA    | MANA  | 2        |
+      | Davi Test | 901.000.000-04 | MANA         | MANA   | MANA  | 1        |
 
   Scenario: A student who moves up a quartile is notified
     When the design grade of "Davi Test" is updated to "MA"
