@@ -231,7 +231,14 @@ changed.
 
 ISC
 
-## Fernando: acceptance and persistence tests
+## Fernando: automatic average calculation and status colors
+
+On the **Evaluations** tab, the **AVERAGE** column updates after a grade is
+recorded, changed or removed, using the class's current calculation model.
+An incomplete set of grades shows `-`. When an average and both grading
+thresholds are available, the cell is green for approved students, yellow for
+students taking the final exam and red for students who failed directly.
+A legend below the table explains the colors.
 
 ```bash
 npm ci
@@ -239,14 +246,14 @@ npm run build --prefix client
 npm run test:bdd:fernando --prefix client
 ```
 
-The Fernando Cucumber profile runs the two `fernando-*.feature` files through
+The `fernando` Cucumber profile runs the 24 scenarios in the two
+`fernando-*.feature` files through
 Puppeteer against the production React build and a real Express server. It
 starts its own servers on ports 3004 and 3005; stop development servers on these
 ports first. Each scenario has fresh collections, a temporary JSON file and a
 new browser page. Assertions check the actual DOM. Reports and screenshots are
 written to `client/reports/fernando.html` and `fernando.json`. Results, including
 failed assertions, must be interpreted from that report independently of Jest.
-The full run commands and results are in `evidence/COMMANDS.md`.
 
 The independent persistence integration test uses real HTTP handlers, domain
 models and JsonFileRepository, then constructs a new application from the file:
@@ -263,9 +270,10 @@ directories and synchronization follows the persistence task queue.
 `PUPPETEER_CACHE_DIR` selects a custom browser cache. `PUPPETEER_NO_SANDBOX=1`
 is an explicit option for containers that cannot enable Chrome sandboxing.
 
-The complete acceptance flows for numeric averages and status colors are pending
-the corresponding application controls. Treat their final acceptance report as
-pending; component and persistence test results are separate evidence.
+The scenarios cover simple, weighted and concept averages, rounding, incomplete
+grades, status colors, threshold boundaries, changes to the final exam threshold,
+grade removal and the color legend. Unit and component tests also cover the
+average integration and status classification.
 
 ## João: grade import from a spreadsheet
 
