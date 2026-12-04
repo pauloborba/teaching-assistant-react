@@ -44,7 +44,9 @@ This starts both parts at once:
 
 Open http://localhost:3004 and use the three tabs: **Students** (register, edit
 and remove students, filtering by class), **Classes** (create classes and enroll
-students) and **Evaluations** (grade each learning goal with MANA, MPA or MA).
+students) and **Evaluations** (define how the averages of a class are computed,
+then grade each learning goal with a number from 0 to 10 or with MANA, MPA or
+MA, as the model of the class requires).
 
 To start only one of them, run `npm run server` or `npm run client`. In VS Code,
 "Run and Debug" → "Launch Full Stack" starts both with the debugger attached.
@@ -202,7 +204,7 @@ always returned formatted as `000.000.000-00`. A class is identified by
 | `PUT`    | `/api/classes/:id`            | Updates `topic`, `semester` and `year`          |
 | `DELETE` | `/api/classes/:id`            | Removes a class                                 |
 | `GET`    | `/api/classes/:id/report`     | Statistics report (not implemented yet)         |
-| `POST`   | `/api/classes/gradeImport/:id`| Grade import (not implemented yet, answers 501) |
+| `POST`   | `/api/classes/gradeImport/:id`| Imports the grades of a class from a .csv spreadsheet (field "file") |
 
 ### Enrollments and evaluations
 
@@ -212,7 +214,7 @@ always returned formatted as `000.000.000-00`. A class is identified by
 | `DELETE` | `/api/classes/:id/enroll/:cpf`                        | Cancels an enrollment              |
 | `GET`    | `/api/classes/:id/enrollments`                        | Enrollments of a class             |
 | `GET`    | `/api/classes/:id/enrollments/:cpf/evaluation`        | Averages of one student            |
-| `PUT`    | `/api/classes/:id/enrollments/:cpf/evaluation`        | Grades a goal (`goal`, `grade`); an empty grade removes the evaluation |
+| `PUT`    | `/api/classes/:id/enrollments/:cpf/evaluation`        | Grades a goal (`goal`, `grade`: a number from 0 to 10 in the numeric models, MANA, MPA or MA in the concepts model; the class must have a model); an empty grade removes the evaluation |
 
 A request that breaks a rule is answered with `400` (or `404` when something is
 not found) and a body `{"error": "..."}` explaining it. An unexpected failure is
@@ -228,3 +230,108 @@ changed.
 ## License
 
 ISC
+
+## Fernando: automatic average calculation and status colors
+
+On the **Evaluations** tab, the **AVERAGE** column updates after a grade is
+recorded, changed or removed, using the class's current calculation model.
+An incomplete set of grades shows `-`. When an average and both grading
+thresholds are available, the cell is green for approved students, yellow for
+students taking the final exam and red for students who failed directly.
+A legend below the table explains the colors.
+
+```bash
+npm ci
+npm run build --prefix client
+npm run test:bdd:fernando --prefix client
+```
+
+The `fernando` Cucumber profile runs the 24 scenarios in the two
+`fernando-*.feature` files through
+Puppeteer against the production React build and a real Express server. It
+starts its own servers on ports 3004 and 3005; stop development servers on these
+ports first. Each scenario has fresh collections, a temporary JSON file and a
+new browser page. Assertions check the actual DOM. Reports and screenshots are
+written to `client/reports/fernando.html` and `fernando.json`. Results, including
+failed assertions, must be interpreted from that report independently of Jest.
+
+The independent persistence integration test uses real HTTP handlers, domain
+models and JsonFileRepository, then constructs a new application from the file:
+
+```bash
+npm test --prefix server -- --runInBand --runTestsByPath src/__tests__/evaluation.persistence.integration.test.ts
+```
+
+It checks recording a grade, rejecting an invalid update without changing the
+stored grade, restoring it in fresh instances and removing it across reloads.
+No mocks replace the modules under test. Files are isolated in temporary
+directories and synchronization follows the persistence task queue.
+
+`PUPPETEER_CACHE_DIR` selects a custom browser cache. `PUPPETEER_NO_SANDBOX=1`
+is an explicit option for containers that cannot enable Chrome sandboxing.
+
+The scenarios cover simple, weighted and concept averages, rounding, incomplete
+grades, status colors, threshold boundaries, changes to the final exam threshold,
+grade removal and the color legend. Unit and component tests also cover the
+average integration and status classification.
+
+## João: grade import from a spreadsheet
+
+On the **Evaluations** tab, choose a class, select a `.csv` file and click **Fill table**.
+The first line names the columns: `cpf` and one column per goal (`Requirements`, `Design`, ...).
+Each cell holds a grade of the class model: MA, MPA or MANA (in any case), or a number
+from 0 to 10 in a class with a numeric model. An empty cell keeps the current grade. The delimiter
+may be `,` or `;`. The import is all or nothing and the limit is 1 MB.
+
+```bash
+npm run build --prefix client
+npm run test:bdd:joao --prefix client   # stop `npm run dev` first: it uses ports 3004 and 3005
+```
+## Ludmila: average calculation definition acceptance tests
+
+```bash
+npm ci
+npm run test:bdd:ludi --prefix client
+```
+
+The `ludi` Cucumber profile runs the 21 scenarios of
+`client/src/features/ludi-definicao-calculo-media.feature` through Puppeteer,
+in a visible Chrome window paced for a person to follow: a caption at the
+bottom of the page shows the scenario, the step being run and what is done
+behind the screen, and each field blinks before it is used. The client is
+built first (`pretest:bdd:ludi`), so the scenarios always run against the
+current code. The profile serves that production build on port 3004 and a
+real Express server on port 3005; stop the development servers (`npm run dev`)
+first. Each scenario starts from an empty system kept in a temporary JSON file,
+so classes of previous versions (grades but no model) can also be arranged.
+
+The report, with a screenshot of the final screen of each scenario, is written
+to `client/reports/ludi.html`. To run one scenario, pass its line:
+
+```bash
+npm run test:bdd:ludi --prefix client -- src/features/ludi-definicao-calculo-media.feature:97
+```
+
+The rules behind the scenarios are also covered by the server tests
+(`AverageCalculationSpecification.test.ts`, `ClassAverageCalculation.test.ts`
+and `classes.api.test.ts`) and the client tests
+(`AverageCalculationSettings.test.tsx` and `Evaluations.test.tsx`).
+
+## Marina: student performance and prior failures
+
+The **Evaluations** tab shows two indicators for each student in the selected
+class. **Performance vs. class** compares the student's pre-final average with
+the class average, which includes only students with an available average.
+**Prior failures** uses the number of enrollments in earlier offerings of the
+same subject as an estimate of prior failures.
+
+```bash
+npm run test:bdd:student-indicators --prefix client
+```
+
+The `studentIndicators` Cucumber profile runs the seven scenarios in
+[`student-marina-color-coding.feature`](client/src/features/student-marina-color-coding.feature)
+in a visible Chrome window. Each scenario uses an isolated, in-memory backend.
+The runner closes the browser and server and removes the temporary frontend
+build. Supertest covers the calculation and enrollment filters in
+`GET /api/classes`.

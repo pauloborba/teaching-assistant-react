@@ -1,24 +1,29 @@
 import { Student } from './Student';
-import { Evaluation, Grade } from './Evaluation';
+import { Evaluation, EvaluationGrade } from './Evaluation';
+import type { AverageCalculationSpecification } from './AverageCalculationSpecification';
 
 /**
  * A student's participation in a class: the grades of the learning goals,
- * the averages (null until computed) and whether the student failed by
- * absence. At most one evaluation per goal.
+ * the average before the final exam calculated on demand, the stored average
+ * after the final exam and whether the student failed by absence.
+ * At most one evaluation per goal.
  */
 export class Enrollment {
   private student: Student;
   private evaluations: Evaluation[];
-  // Student's average before the final exam (null until computed)
-  private averageBeforeFinalExam: number | null;
   // Student's average after the final exam (null until computed)
   private averageAfterFinalExam: number | null;
   private failedByAbsence: boolean;
 
-  constructor(student: Student, evaluations: Evaluation[] = [], averageBeforeFinalExam: number | null = null, averageAfterFinalExam: number | null = null, failedByAbsence: boolean = false) {
+  constructor(
+    student: Student,
+    evaluations: Evaluation[] = [],
+    averageAfterFinalExam: number | null = null,
+    failedByAbsence: boolean = false,
+    private readonly getSpecification?: () => AverageCalculationSpecification
+  ) {
     this.student = student;
     this.evaluations = evaluations;
-    this.averageBeforeFinalExam = averageBeforeFinalExam;
     this.averageAfterFinalExam = averageAfterFinalExam;
     this.failedByAbsence = failedByAbsence;
   }
@@ -33,9 +38,10 @@ export class Enrollment {
     return [...this.evaluations]; // Return copy to prevent external modification
   }
 
-  // Computes the student's average before the final exam
-  calculateAverageBeforeFinalExam(): number {
-    throw new Error('calculateAverage() not implemented yet');
+  // Uses the current class specification to calculate the rounded average.
+  calculateAverageBeforeFinalExam(): number | null {
+    const specification = this.getSpecification?.();
+    return specification?.calculateRoundedAverage(this.getEvaluations()) ?? null;
   }
 
   // Computes the student's average after the final exam
@@ -45,12 +51,7 @@ export class Enrollment {
 
   // Get the student's average before the final exam
   getAverageBeforeFinalExam(): number | null {
-    return this.averageBeforeFinalExam;
-  }
-
-  // Set the student's average before the final exam
-  setAverageBeforeFinalExam(averageBeforeFinalExam: number | null){
-    this.averageBeforeFinalExam = averageBeforeFinalExam;
+    return this.calculateAverageBeforeFinalExam();
   }
 
   // Get the student's average after the final exam
@@ -74,7 +75,7 @@ export class Enrollment {
   }
 
   // Add or update an evaluation
-  addOrUpdateEvaluation(goal: string, grade: Grade): void {
+  addOrUpdateEvaluation(goal: string, grade: EvaluationGrade): void {
     const existingIndex = this.evaluations.findIndex(evaluation => evaluation.getGoal() === goal);
     if (existingIndex >= 0) {
       this.evaluations[existingIndex].setGrade(grade);
@@ -103,7 +104,7 @@ export class Enrollment {
     return {
       student: this.student.toJSON(),
       evaluations: this.evaluations.map(evaluation => evaluation.toJSON()),
-      averageBeforeFinalExam: this.averageBeforeFinalExam,
+      averageBeforeFinalExam: this.getAverageBeforeFinalExam(),
       averageAfterFinalExam: this.averageAfterFinalExam,
       failedByAbsence: this.failedByAbsence
     };
@@ -113,18 +114,18 @@ export class Enrollment {
   static fromJSON(data: { 
     student: any; 
     evaluations: any[];
-    averageBeforeFinalExam?: number;
+    // Legacy snapshot accepted in old data; the current average is recalculated.
+    averageBeforeFinalExam?: number | null;
     averageAfterFinalExam?: number;
     failedByAbsence?: boolean;
-  }, student: Student): Enrollment {
+  }, student: Student, getSpecification?: () => AverageCalculationSpecification): Enrollment {
     const evaluations = data.evaluations
       ? data.evaluations.map((evalData: any) => Evaluation.fromJSON(evalData))
       : [];
     
-    const averageBeforeFinalExam = data.averageBeforeFinalExam ?? null;
     const averageAfterFinalExam = data.averageAfterFinalExam ?? null;
     const failedByAbsence = data.failedByAbsence ?? false;
     
-    return new Enrollment(student, evaluations, averageBeforeFinalExam, averageAfterFinalExam, failedByAbsence);
+    return new Enrollment(student, evaluations, averageAfterFinalExam, failedByAbsence, getSpecification);
   }
 }

@@ -1,6 +1,6 @@
 import { Student } from '../models/Student';
 import { StudentSet } from '../models/StudentSet';
-import { Evaluation, EVALUATION_GOALS } from '../models/Evaluation';
+import { Evaluation, EVALUATION_GOALS, isEvaluationGrade, isNumericGrade } from '../models/Evaluation';
 import { Enrollment } from '../models/Enrollment';
 import { Class } from '../models/Class';
 import { Classes } from '../models/Classes';
@@ -80,6 +80,32 @@ describe('Evaluation', () => {
     expect(Evaluation.fromJSON({ goal: 'Tests', grade: 'MANA' }).toJSON()).toEqual({ goal: 'Tests', grade: 'MANA' });
   });
 
+  test('stores a numeric grade and round-trips it through JSON', () => {
+    const evaluation = new Evaluation('Design', 6.9);
+    expect(evaluation.getGrade()).toBe(6.9);
+    evaluation.setGrade(0);
+    expect(evaluation.toJSON()).toEqual({ goal: 'Design', grade: 0 });
+    expect(Evaluation.fromJSON({ goal: 'Tests', grade: 10 }).toJSON()).toEqual({ goal: 'Tests', grade: 10 });
+  });
+
+  test.each([0, 6.9, 10])('accepts %s as a numeric grade', grade => {
+    expect(isNumericGrade(grade)).toBe(true);
+    expect(isEvaluationGrade(grade)).toBe(true);
+  });
+
+  test.each([-0.1, 10.5, '8', NaN, Infinity, null, undefined])('rejects %s as a numeric grade', grade => {
+    expect(isNumericGrade(grade)).toBe(false);
+    expect(isEvaluationGrade(grade)).toBe(false);
+  });
+
+  test('accepts the concepts as evaluation grades, but not as numeric grades', () => {
+    for (const concept of ['MA', 'MPA', 'MANA']) {
+      expect(isEvaluationGrade(concept)).toBe(true);
+      expect(isNumericGrade(concept)).toBe(false);
+    }
+    expect(isEvaluationGrade('A')).toBe(false);
+  });
+
   test('predefines the six evaluation goals', () => {
     expect(EVALUATION_GOALS).toEqual([
       'Requirements', 'Configuration Management', 'Project Management', 'Design', 'Tests', 'Refactoring'
@@ -119,22 +145,63 @@ describe('Enrollment', () => {
     expect(enrollment.getEvaluations()).toHaveLength(1);
   });
 
-  test('exposes averages and absence status through setters and JSON', () => {
-    enrollment.setAverageBeforeFinalExam(7.5);
+  test('calculates using the current specification and current grades on each read', () => {
+    let specification = AverageCalculationSpecification.forModel('simple', {
+      minimumAverageToPass: 7, minimumAverageForFinalExam: 3
+    });
+    const grades = [10, 9, 8, 6, 6, 2];
+    const evaluations = EVALUATION_GOALS.map((goal, index) => new Evaluation(goal, grades[index]));
+    const linked = new Enrollment(ana(), evaluations, null, false, () => specification);
+
+    expect(linked.getAverageBeforeFinalExam()).toBe(6.9);
+    linked.addOrUpdateEvaluation('Refactoring', 10);
+    expect(linked.toJSON().averageBeforeFinalExam).toBe(8.2);
+
+    specification = AverageCalculationSpecification.forModel('weighted', {
+      minimumAverageToPass: 7, minimumAverageForFinalExam: 3,
+      goalWeights: Object.fromEntries(EVALUATION_GOALS.map((goal, index) => [goal, index === 5 ? 5 : 1]))
+    });
+    expect(linked.getAverageBeforeFinalExam()).toBe(8.9);
+    linked.removeEvaluation('Tests');
+    expect(linked.getAverageBeforeFinalExam()).toBeNull();
+  });
+
+  test('fromJSON forwards the specification provider to the rebuilt enrollment', () => {
+    const specification = AverageCalculationSpecification.forModel('simple', {
+      minimumAverageToPass: 7, minimumAverageForFinalExam: 3
+    });
+    const grades = [10, 9, 8, 6, 6, 2];
+    const rebuilt = Enrollment.fromJSON({
+      student: {},
+      evaluations: EVALUATION_GOALS.map((goal, index) => ({ goal, grade: grades[index] })),
+      averageBeforeFinalExam: 10
+    }, ana(), () => specification);
+
+    expect(rebuilt.toJSON().averageBeforeFinalExam).toBe(6.9);
+  });
+
+  test('JSON uses the calculated average and preserves the final average and absence status', () => {
+    const calculation = jest.spyOn(enrollment, 'calculateAverageBeforeFinalExam').mockReturnValue(6);
     enrollment.setAverageAfterFinalExam(8);
     enrollment.setFailedByAbsence(true);
     expect(enrollment.toJSON()).toEqual({
       student: { name: 'Ana Lima', cpf: '123.456.789-01', email: 'ana@cin.ufpe.br' },
       evaluations: [],
-      averageBeforeFinalExam: 7.5,
+      averageBeforeFinalExam: 6,
       averageAfterFinalExam: 8,
       failedByAbsence: true
     });
+    expect(calculation).toHaveBeenCalledTimes(1);
   });
 
-  test('average calculation is not implemented yet', () => {
-    expect(() => enrollment.calculateAverageBeforeFinalExam()).toThrow('not implemented');
-    expect(() => enrollment.calculateAverageAfterFinalExam()).toThrow('not implemented');
+  test.each([null, 0, 9])('queries the calculation on each read, including result %s', average => {
+    const calculation = jest.spyOn(enrollment, 'calculateAverageBeforeFinalExam')
+      .mockReturnValueOnce(average)
+      .mockReturnValueOnce(null);
+
+    expect(enrollment.getAverageBeforeFinalExam()).toBe(average);
+    expect(enrollment.toJSON().averageBeforeFinalExam).toBeNull();
+    expect(calculation).toHaveBeenCalledTimes(2);
   });
 
   test('fromJSON rebuilds evaluations and optional fields', () => {
@@ -142,8 +209,10 @@ describe('Enrollment', () => {
       { student: {}, evaluations: [{ goal: 'Design', grade: 'MA' }], averageBeforeFinalExam: 9, failedByAbsence: true },
       ana()
     );
+    const calculation = jest.spyOn(rebuilt, 'calculateAverageBeforeFinalExam').mockReturnValue(6);
     expect(rebuilt.getEvaluations().map(e => e.toJSON())).toEqual([{ goal: 'Design', grade: 'MA' }]);
-    expect(rebuilt.getAverageBeforeFinalExam()).toBe(9);
+    expect(rebuilt.getAverageBeforeFinalExam()).toBe(6);
+    expect(calculation).toHaveBeenCalledTimes(1);
     expect(rebuilt.getAverageAfterFinalExam()).toBeNull();
     expect(rebuilt.getFailedByAbsence()).toBe(true);
   });
@@ -194,6 +263,7 @@ describe('Class', () => {
       semester: 1,
       year: 2025,
       averageCalculationSpecification: DEFAULT_AVERAGE_CALCULATION_SPECIFICATION.toJSON(),
+      gradingThresholds: null,
       enrollments: [new Enrollment(ana()).toJSON()]
     });
   });

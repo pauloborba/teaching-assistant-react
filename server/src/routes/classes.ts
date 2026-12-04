@@ -1,7 +1,14 @@
 import { Router } from 'express';
 import { Classes } from '../models/Classes';
 import { Class } from '../models/Class';
-import { DEFAULT_AVERAGE_CALCULATION_SPECIFICATION } from '../models/AverageCalculationSpecification';
+import { Report } from '../models/Report';
+import { comparePerformance } from '../models/RelativePerformance';
+import {
+  AverageCalculationModel,
+  AverageCalculationSpecification,
+  DEFAULT_AVERAGE_CALCULATION_SPECIFICATION,
+  isAverageCalculationModel
+} from '../models/AverageCalculationSpecification';
 import { badRequest, notFound } from './HttpError';
 import { isInteger, isNonEmptyString } from './validation';
 
@@ -38,7 +45,36 @@ export function classRoutes(classes: Classes, onStateChanged: () => void): Route
 
   // GET /api/classes - Get all classes
   router.get('/', (req, res) => {
-    res.json(classes.getAllClasses().map(c => c.toJSON()));
+    const allClasses = classes.getAllClasses();
+
+    res.json(allClasses.map(currentClass => {
+      const classData = currentClass.toJSON();
+      const classAverage = new Report(currentClass).calculateClassAverage();
+      const earlierOfferings = allClasses.filter(offering =>
+        offering.getTopic() === currentClass.getTopic() &&
+        (
+          offering.getYear() < currentClass.getYear() ||
+          (
+            offering.getYear() === currentClass.getYear() &&
+            offering.getSemester() < currentClass.getSemester()
+          )
+        )
+      );
+
+      return {
+        ...classData,
+        enrollments: classData.enrollments.map(enrollment => ({
+          ...enrollment,
+          relativePerformance: comparePerformance(
+            enrollment.averageBeforeFinalExam,
+            classAverage
+          ),
+          priorFailureCount: earlierOfferings.filter(offering =>
+            offering.findEnrollmentByStudentCPF(enrollment.student.cpf.replace(/\D/g, ''))
+          ).length,
+        })),
+      };
+    }));
   });
 
   // POST /api/classes - Add a new class
@@ -70,5 +106,47 @@ export function classRoutes(classes: Classes, onStateChanged: () => void): Route
     res.status(204).send();
   });
 
+  // PUT /api/classes/:id/average-calculation-specification - Define how the averages of a class are computed
+  router.put('/:id/average-calculation-specification', (req, res) => {
+    const { model, ...options } = requireSpecificationFields(req.body);
+    const classObj = classes.findClassById(req.params.id);
+    if (!classObj) {
+      throw notFound('Class not found');
+    }
+    // a forbidden model change is reported as such, whatever averages come with it
+    classObj.checkModelCanBeChanged(model);
+    classObj.setAverageCalculationSpecification(AverageCalculationSpecification.forModel(model, options));
+    onStateChanged();
+    res.json(classObj.toJSON());
+  });
+
   return router;
+}
+
+interface SpecificationFields {
+  model: AverageCalculationModel;
+  minimumAverageToPass?: number | null;
+  minimumAverageForFinalExam?: number | null;
+  goalWeights?: Record<string, number>;
+}
+
+/**
+ * Checks the types of a request body that defines an average calculation
+ * specification; the rules on the values are checked by the domain model.
+ */
+function requireSpecificationFields(body: any): SpecificationFields {
+  const { model, minimumAverageToPass, minimumAverageForFinalExam, goalWeights } = body;
+  if (!isAverageCalculationModel(model)) {
+    throw badRequest('Model must be simple, weighted or concepts');
+  }
+  const isOptionalNumber = (value: unknown) => value === undefined || value === null || typeof value === 'number';
+  if (!isOptionalNumber(minimumAverageToPass) || !isOptionalNumber(minimumAverageForFinalExam)) {
+    throw badRequest('Averages must be numbers');
+  }
+  const isWeightsObject = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value)
+    && Object.values(value).every(weight => typeof weight === 'number');
+  if (goalWeights !== undefined && !isWeightsObject(goalWeights)) {
+    throw badRequest('Goal weights must be an object of numbers');
+  }
+  return { model, minimumAverageToPass, minimumAverageForFinalExam, goalWeights };
 }

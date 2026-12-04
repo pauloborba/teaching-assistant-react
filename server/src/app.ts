@@ -38,7 +38,7 @@ export function createApp({ students, classes, repository }: AppDependencies): E
   app.use('/api/classes', classRoutes(classes, onStateChanged));
   app.use('/api/classes', enrollmentRoutes(classes, students, onStateChanged));
   app.use('/api/classes', reportRoutes(classes));
-  app.use('/api/classes', gradeImportRoutes());
+  app.use('/api/classes', gradeImportRoutes(classes, onStateChanged));
   app.use(errorHandler);
 
   return app;
