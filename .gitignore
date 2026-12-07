@@ -13,3 +13,20 @@ coverage/
 tmp_data/
 # macOS metadata
 .DS_Store
+
+# Course material and local scratch files (slides, screenshots)
+/*.pdf
+/*.png
+/*.jpg
+/*.jpeg
+
+# DDD model sources: only the rendered image (docs/ddd-model.png) is versioned
+docs/ddd-model.md
+docs/ddd-model.py
+docs/ddd-model.svg
+
+# Data of the server started for the acceptance tests (npm run dev:acceptance)
+server/data/acceptance-data.json
+
+# SMTP settings of the server, with the password (see server/.env.example)
+server/.env

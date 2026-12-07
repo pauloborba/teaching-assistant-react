@@ -16,8 +16,12 @@ import { AverageCalculationSpecification } from '../models/AverageCalculationSpe
  *   "students": [{ "name", "cpf" (11 digits), "email" }],
  *   "classes": [{
  *     "topic", "semester", "year", "averageCalculationSpecification",
+ *     "selfAssessmentRequest": { "deadline", "sentDate" } (yyyy-mm-dd) or null,
+ *     "discrepancyThreshold" (integer from 0 to 1),
  *     "enrollments": [{
  *       "studentCPF" (11 digits), "evaluations": [{ "goal", "grade" }],
+ *       "selfAssessments": [{ "goal", "grade" }],
+ *       "lastSelfAssessmentReminder" (yyyy-mm-dd or null),
  *       "averageBeforeFinalExam", "averageAfterFinalExam" (numbers or null), "failedByAbsence" (boolean)
  *     }]
  *
@@ -25,7 +29,11 @@ import { AverageCalculationSpecification } from '../models/AverageCalculationSpe
  * especificacaoDoCalculoDaMedia, mediaPreFinal, mediaPosFinal and
  * reprovadoPorFalta are accepted as the previous names of, respectively,
  * averageCalculationSpecification, averageBeforeFinalExam,
- * averageAfterFinalExam and failedByAbsence.
+ * averageAfterFinalExam and failedByAbsence. Files written before the
+ * self-assessment existed have no selfAssessmentRequest nor selfAssessments:
+ * the class is then read without request and the enrollments without grades.
+ * Files written before the discrepancies existed have no discrepancyThreshold:
+ * the class is then read with the default threshold.
  *   }]
  * }
  *
@@ -49,9 +57,13 @@ export class JsonFileRepository implements AppStateRepository {
           semester: classObj.getSemester(),
           year: classObj.getYear(),
           averageCalculationSpecification: classObj.getAverageCalculationSpecification().toJSON(),
+          selfAssessmentRequest: classObj.getSelfAssessmentRequest()?.toJSON() ?? null,
+          discrepancyThreshold: classObj.getDiscrepancyThreshold(),
           enrollments: classObj.getEnrollments().map(enrollment => ({
             studentCPF: enrollment.getStudent().getCPF(),
             evaluations: enrollment.getEvaluations().map(evaluation => evaluation.toJSON()),
+            selfAssessments: enrollment.getSelfAssessments().map(evaluation => evaluation.toJSON()),
+            lastSelfAssessmentReminder: enrollment.getLastSelfAssessmentReminder(),
             averageBeforeFinalExam: enrollment.getAverageBeforeFinalExam(),
             averageAfterFinalExam: enrollment.getAverageAfterFinalExam(),
             failedByAbsence: enrollment.getFailedByAbsence()
@@ -115,12 +127,39 @@ export class JsonFileRepository implements AppStateRepository {
             classData.averageCalculationSpecification ?? classData.especificacaoDoCalculoDaMedia
           )
         );
+        this.loadSelfAssessmentRequest(classData, classObj);
+        this.loadDiscrepancyThreshold(classData, classObj);
         classes.addClass(classObj);
         this.loadEnrollments(classData, classObj, students);
       } catch (error) {
         console.error(`Error adding class ${classData.topic}:`, error);
       }
     });
+  }
+
+  /** A request with invalid dates is reported and dropped; the class is still loaded. */
+  private loadSelfAssessmentRequest(classData: any, classObj: Class): void {
+    if (!classData.selfAssessmentRequest) {
+      return;
+    }
+    const { deadline, sentDate } = classData.selfAssessmentRequest;
+    try {
+      classObj.requestSelfAssessment(deadline, sentDate);
+    } catch (error) {
+      console.error(`Error loading the self-assessment request of class ${classData.topic}:`, error);
+    }
+  }
+
+  /** An invalid threshold is reported and dropped; the class keeps the default one. */
+  private loadDiscrepancyThreshold(classData: any, classObj: Class): void {
+    if (classData.discrepancyThreshold === undefined) {
+      return;
+    }
+    try {
+      classObj.setDiscrepancyThreshold(classData.discrepancyThreshold);
+    } catch (error) {
+      console.error(`Error loading the discrepancy threshold of class ${classData.topic}:`, error);
+    }
   }
 
   private loadEnrollments(classData: any, classObj: Class, students: StudentSet): void {
@@ -139,6 +178,17 @@ export class JsonFileRepository implements AppStateRepository {
           const evaluation = Evaluation.fromJSON(evalData);
           enrollment.addOrUpdateEvaluation(evaluation.getGoal(), evaluation.getGrade());
         });
+      }
+      if (Array.isArray(enrollmentData.selfAssessments)) {
+        enrollment.submitSelfAssessment(enrollmentData.selfAssessments.map((evalData: any) => Evaluation.fromJSON(evalData)));
+      }
+      // Absent from files written before the self-assessment reminders existed
+      if (enrollmentData.lastSelfAssessmentReminder) {
+        try {
+          enrollment.recordSelfAssessmentReminder(enrollmentData.lastSelfAssessmentReminder);
+        } catch (error) {
+          console.error(`Error loading the last self-assessment reminder of ${enrollmentData.studentCPF}:`, error);
+        }
       }
       // Averages and attendance status, when present in the file. The names
       // on the right of each ?? are the ones used by previous versions.

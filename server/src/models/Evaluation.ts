@@ -8,6 +8,11 @@ export function isGrade(value: unknown): value is Grade {
   return (GRADES as readonly unknown[]).includes(value);
 }
 
+/** The position of a grade in the scale, from 0 (the worst grade) up; grades are compared by it. */
+export function gradeLevel(grade: Grade): number {
+  return GRADES.indexOf(grade);
+}
+
 /** The grade a student got for one learning goal of a class. */
 export class Evaluation {
   private goal: string;
@@ -52,3 +57,9 @@ export const EVALUATION_GOALS = [
   'Tests',
   'Refactoring'
 ] as const;
+export type Goal = typeof EVALUATION_GOALS[number];
+
+/** Type guard: tells whether an arbitrary value is one of the goals evaluated in every class. */
+export function isGoal(value: unknown): value is Goal {
+  return (EVALUATION_GOALS as readonly unknown[]).includes(value);
+}

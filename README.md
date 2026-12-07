@@ -42,9 +42,25 @@ This starts both parts at once:
 | Client | http://localhost:3004   | React interface, opens in a browser |
 | Server | http://localhost:3005   | REST API used by the client         |
 
-Open http://localhost:3004 and use the three tabs: **Students** (register, edit
+Open http://localhost:3004 and use the five tabs: **Students** (register, edit
 and remove students, filtering by class), **Classes** (create classes and enroll
-students) and **Evaluations** (grade each learning goal with MANA, MPA or MA).
+students), **Evaluations** (grade each learning goal with MANA, MPA or MA, and
+see below each student the self-assessment they submitted), **My
+self-assessment** (a student submits the grades they give themselves: at any
+time while the professor has not requested the self-assessment, and up to, and
+including, the deadline once it is requested) and **Self-assessment requests**
+(the professor requests the self-assessment of a class with a deadline, reminds
+by email the students who have not completed it, and follows who has, filtering
+the students by status). A student is **Completed** with a grade for each of the
+six goals; otherwise **Pending** while the self-assessment can still be
+submitted, and **Not submitted** once the deadline of the request has passed
+(the deadline day itself is still Pending; a class without a request has no
+deadline, so its students are never Not submitted).
+
+Above the table of grades, **Evaluations** shows the discrepancies of the class:
+the students with a goal whose self-assessment grade differs too much from the
+professor's grade, which goals those are, and the threshold that decides it,
+which can be changed there. They are updated as the professor changes the grades.
 
 To start only one of them, run `npm run server` or `npm run client`. In VS Code,
 "Run and Debug" → "Launch Full Stack" starts both with the debugger attached.
@@ -80,12 +96,21 @@ open `server/coverage/index.html`.
 
 The acceptance tests are separate, because they exercise the running system
 through its interface and through its API with Cucumber and Puppeteer. Start the
-application first, and then, in another terminal:
+application in acceptance test mode first, and then, in another terminal:
 
 ```bash
-npm run dev           # terminal 1: client and server running
-npm run test:cucumber # terminal 2: the acceptance tests
+npm run dev:acceptance # terminal 1: client and server, in acceptance test mode
+npm run test:cucumber  # terminal 2: the acceptance tests
 ```
+
+In acceptance test mode the server keeps its data in
+`server/data/acceptance-data.json` (never in `app-data.json`), and exposes
+`PUT /api/test/clock`, which the scenarios use to fix the date the server takes
+as today. Set `HEADLESS=true` to run the GUI scenarios without showing the
+browser. The scenarios expect the server at `http://localhost:3005` and the
+client at `http://localhost:3004`; if those ports are taken, start them
+elsewhere and set `SERVER_URL` and `CLIENT_URL` (and `REACT_APP_API_URL` for the
+client) to where they are.
 
 `client/CUCUMBER_TESTING.md` and `server/JEST_TESTING.md` describe how to write
 new tests of each kind.
@@ -151,6 +176,7 @@ teaching-assistant-react/
 │       │   ├── Classes.tsx         ClassForm.tsx
 │       │   ├── ClassList.tsx       EnrollmentModal.tsx
 │       │   ├── Evaluations.tsx     ImportGrade.tsx
+│       │   ├── SelfAssessment.tsx  DiscrepancyPanel.tsx
 │       ├── services/            # access to the server API
 │       │   ├── apiClient.ts        (URL, JSON and error handling, shared)
 │       │   ├── StudentService.ts   ClassService.ts  EnrollmentService.ts
@@ -213,6 +239,27 @@ always returned formatted as `000.000.000-00`. A class is identified by
 | `GET`    | `/api/classes/:id/enrollments`                        | Enrollments of a class             |
 | `GET`    | `/api/classes/:id/enrollments/:cpf/evaluation`        | Averages of one student            |
 | `PUT`    | `/api/classes/:id/enrollments/:cpf/evaluation`        | Grades a goal (`goal`, `grade`); an empty grade removes the evaluation |
+
+### Discrepancies
+
+The *divergence* of a goal that has both a self-assessment grade and a professor
+grade is the number of levels between the two grades (MANA < MPA < MA). A goal is
+*discrepant* when its divergence is greater than the discrepancy threshold of the
+class (an integer from 0 to 1, which is 1 until the professor changes it), and a
+student is *discrepant* when at least one goal is: the divergences of different
+goals are not added up. The discrepancy of a student is its number of discrepant
+goals, and the response lists them (`discrepantGoals`, each with its
+`divergence`). Students with no goal graded by both are reported apart, with what
+is missing, and do not count in the percentage.
+
+A data file with a threshold the class does not accept (e.g. 2, which was valid
+in earlier versions) is still loaded: the class gets the default threshold and
+the error is written to the console.
+
+| Method   | Path                                   | Description                                                                 |
+| -------- | -------------------------------------- | --------------------------------------------------------------------------- |
+| `GET`    | `/api/classes/:id/discrepancies`       | Students with their discrepancy and discrepant goals (most discrepant goals first), those whose discrepancy could not be computed, and the percentage of discrepant students. Changes nothing |
+| `PUT`    | `/api/classes/:id/discrepancy-threshold` | Changes the threshold (`threshold`, an integer from 0 to 1)               |
 
 A request that breaks a rule is answered with `400` (or `404` when something is
 not found) and a body `{"error": "..."}` explaining it. An unexpected failure is

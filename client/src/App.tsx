@@ -6,14 +6,18 @@ import { classService } from './services/ClassService';
 import StudentsTab from './components/StudentsTab';
 import Evaluations from './components/Evaluations';
 import Classes from './components/Classes';
+import SelfAssessment from './components/SelfAssessment';
+import SelfAssessmentRequests from './components/SelfAssessmentRequests';
 import './App.css';
 
-type TabType = 'students' | 'evaluations' | 'classes';
+type TabType = 'students' | 'evaluations' | 'classes' | 'self-assessment' | 'self-assessment-requests';
 
 const TABS: { type: TabType; label: string }[] = [
   { type: 'students', label: 'Students' },
   { type: 'evaluations', label: 'Evaluations' },
-  { type: 'classes', label: 'Classes' }
+  { type: 'classes', label: 'Classes' },
+  { type: 'self-assessment', label: 'My self-assessment' },
+  { type: 'self-assessment-requests', label: 'Self-assessment requests' }
 ];
 
 /**
@@ -139,6 +143,10 @@ const App: React.FC = () => {
               onError={setError}
             />
           )}
+
+          {activeTab === 'self-assessment' && <SelfAssessment />}
+
+          {activeTab === 'self-assessment-requests' && <SelfAssessmentRequests />}
         </div>
       </main>
     </div>

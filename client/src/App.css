@@ -47,6 +47,15 @@ body {
 }
 
 /* Error Message */
+.confirmation-message {
+  background-color: #f0fff4;
+  color: #276749;
+  border: 1px solid #9ae6b4;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+}
+
 .error-message {
   background-color: #fee;
   color: #c53030;
@@ -1228,4 +1237,104 @@ tbody tr:last-child td {
 .evaluation-loading {
   padding: 20px;
   text-align: center;
+}
+
+/* Discrepancies page */
+.discrepancy-threshold-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.discrepancy-threshold-control label {
+  font-weight: 700;
+}
+
+.discrepancy-threshold-control input {
+  width: 6rem;
+  padding: 0.5rem;
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+}
+
+.discrepancy-summary {
+  font-weight: 600;
+  margin: 1rem 0;
+}
+
+.info-message {
+  padding: 1rem;
+  border: 1px solid #bee3f8;
+  border-radius: 8px;
+  background-color: #ebf8ff;
+  color: #2a4365;
+  margin-bottom: 1.5rem;
+}
+
+/* Discrepancies of the class, above its table of grades */
+.discrepancy-panel {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: white;
+}
+
+.discrepancy-panel h5 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1rem;
+  color: #374151;
+}
+
+.discrepancy-panel > h5:first-child {
+  margin-top: 0;
+}
+
+/* Self-assessment a student submitted, shown read only below the student in Evaluations */
+.self-assessment-row td {
+  color: #4a5568;
+  font-style: italic;
+  background-color: #f7fafc;
+}
+
+.self-assessment-row .self-assessment-label {
+  padding-left: 1.5rem;
+}
+
+/* Self-assessment requests page: the request and reminder controls, and the status of the students */
+.self-assessment-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.self-assessment-request-actions label {
+  font-weight: 600;
+}
+
+.self-assessment-request-actions input {
+  width: 9rem;
+  padding: 0.5rem;
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+}
+
+.self-assessment-summary {
+  font-weight: 600;
+  margin: 1rem 0;
+}
+
+.self-assessment-status-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.self-assessment-status-filter label {
+  font-weight: 600;
 }

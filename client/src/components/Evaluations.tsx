@@ -5,6 +5,7 @@ import { classService } from '../services/ClassService';
 import { enrollmentService } from '../services/EnrollmentService';
 
 import { ImportGradeComponent } from './ImportGrade';
+import DiscrepancyPanel from './DiscrepancyPanel';
 
 interface EvaluationsProps {
   onError: (errorMessage: string) => void;
@@ -18,12 +19,15 @@ const Evaluations: React.FC<EvaluationsProps> = ({ onError }) => {
   });
   const [selectedClass, setSelectedClass] = useState<Class | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  // How many times the classes were loaded: each time, the grades may have changed
+  const [loadCount, setLoadCount] = useState(0);
 
   const loadClasses = useCallback(async () => {
     try {
       setIsLoading(true);
       const classesData = await classService.getAllClasses();
       setClasses(classesData);
+      setLoadCount(count => count + 1);
     } catch (error) {
       onError(`Failed to load classes: ${(error as Error).message}`);
     } finally {
@@ -71,7 +75,8 @@ const Evaluations: React.FC<EvaluationsProps> = ({ onError }) => {
     }
   };
 
-  if (isLoading) {
+  // Only the first load replaces the page: loading again after a grade changes must not unmount what it shows
+  if (isLoading && classes.length === 0) {
     return (
       <div className="evaluation-section">
         <h3>Evaluations</h3>
@@ -91,6 +96,7 @@ const Evaluations: React.FC<EvaluationsProps> = ({ onError }) => {
         <label htmlFor="classSelect">Select Class:</label>
         <select
           id="classSelect"
+          data-testid="evaluations-class-select"
           value={selectedClassId}
           onChange={(e) => handleClassSelection(e.target.value)}
           className="class-select"
@@ -126,8 +132,11 @@ const Evaluations: React.FC<EvaluationsProps> = ({ onError }) => {
             <ImportGradeComponent classID={selectedClassId} />
           </div>
           <h4>{selectedClass.topic} ({selectedClass.year}/{selectedClass.semester})</h4>
-          
-          <div className="evaluation-matrix">
+
+          {/* The discrepancies depend on the grades: they are asked again whenever the classes are loaded again */}
+          <DiscrepancyPanel classId={selectedClass.id} refreshKey={loadCount} />
+
+          <div className="evaluation-matrix" data-testid="evaluation-matrix">
             <table className="evaluation-table">
               <thead>
                 <tr>
@@ -146,9 +155,14 @@ const Evaluations: React.FC<EvaluationsProps> = ({ onError }) => {
                     acc[evaluation.goal] = evaluation.grade;
                     return acc;
                   }, {} as {[goal: string]: string});
+                  // The self-assessment the student submitted (absent from older data)
+                  const selfAssessment = Object.fromEntries(
+                    (enrollment.selfAssessments ?? []).map(evaluation => [evaluation.goal, evaluation.grade])
+                  );
 
                   return (
-                    <tr key={student.cpf} className="student-row">
+                    <React.Fragment key={student.cpf}>
+                    <tr className="student-row" data-testid={`evaluation-row-${student.cpf}`}>
                       <td className="student-name-cell">{student.name}</td>
                       {EVALUATION_GOALS.map(goal => {
                         const currentGrade = studentEvaluations[goal] || '';
@@ -156,6 +170,7 @@ const Evaluations: React.FC<EvaluationsProps> = ({ onError }) => {
                         return (
                           <td key={goal} className="evaluation-cell">
                             <select
+                              data-testid={`evaluation-grade-${goal}`}
                               value={currentGrade}
                               onChange={(e) => handleEvaluationChange(student.cpf, goal, e.target.value)}
                               className={`evaluation-select ${currentGrade ? `grade-${currentGrade.toLowerCase()}` : ''}`}
@@ -169,6 +184,15 @@ const Evaluations: React.FC<EvaluationsProps> = ({ onError }) => {
                         );
                       })}
                     </tr>
+                    <tr className="self-assessment-row" data-testid={`self-assessment-row-${student.cpf}`}>
+                      <td className="self-assessment-label">Self-assessment</td>
+                      {EVALUATION_GOALS.map(goal => (
+                        <td key={goal} className="evaluation-cell" data-testid={`self-assessment-${goal}`}>
+                          {selfAssessment[goal] ?? '-'}
+                        </td>
+                      ))}
+                    </tr>
+                    </React.Fragment>
                   );
                 })}
               </tbody>
